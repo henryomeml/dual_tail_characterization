@@ -1,11 +1,3 @@
-# __pycache__/
-# .pytest_cache/
-# .pytest-tmp/
-# .validation_preview/
-# *.egg-info/
-# .venv/
-# build/
-
 # Generated outputs and separately preserved reference/release data
 /runs/
 /references/
