@@ -10,6 +10,7 @@ from .eyes import extract_eye
 from .shared_endpoints import logistic_weight
 from .level_analysis import Components, LevelContext, Reference, analyze_level, component_records
 from .validation_workbook import RunTable
+from .endpoint_mixtures import component_summary
 
 
 @dataclass(frozen=True)
@@ -129,7 +130,7 @@ def validation_tables(snapshot,w,arrays):
                     means=(1-weight)*endpoint_means[indices]+weight*endpoint_means[indices+1]
                     variances=(1-weight)**2*endpoint_sigmas[indices]**2+weight**2*endpoint_sigmas[indices+1]**2
                     keys=(np.concatenate((arrays["contexts"][indices],arrays["contexts"][indices+1]),axis=1)
-                          if mode=="history_endpoints" else np.zeros((len(indices),1),dtype=int))
+                          if mode=="history_endpoints" else np.column_stack((arrays['endpoint_component_ids'][indices],arrays['endpoint_component_ids'][indices+1])) if raw.get('level_components') else np.zeros((len(indices),1),dtype=int))
                     unique,weights,mus,sigmas,counts=_component_mixture(keys,means,np.sqrt(variances))
                     mean=float(np.dot(weights,mus))
                     variance=float(np.dot(weights,sigmas**2+(mus-mean)**2))
@@ -165,10 +166,13 @@ def validation_tables(snapshot,w,arrays):
             if mode=="continuous_filter":
                 parameters=None
             else:
-                keys=arrays["contexts"][mask] if mode=="history_endpoints" else np.zeros((mask.sum(),1),dtype=int)
+                keys=arrays["contexts"][mask] if mode=="history_endpoints" else arrays['endpoint_component_ids'][mask,None] if raw.get('level_components') else np.zeros((mask.sum(),1),dtype=int)
                 if mask.any():
                     _,weights,means,sigmas,_=_component_mixture(keys,arrays["endpoint_means"][mask],arrays["endpoint_sigmas"][mask])
                     parameters=Components(weights,means,sigmas)
+                    if raw.get('level_components'):
+                        from .endpoint_mixtures import distributions
+                        parameters=distributions(snapshot)[level]
                 else:
                     parameters=None
         sample=_stats(values)
@@ -235,6 +239,10 @@ def generate_experiment(snapshot, progress=lambda message:None):
             if snapshot.mode=="shared_endpoints" and raw.get("lane_overrides"):
                 from .shared_endpoints import assemble_shared_waveform
                 w=assemble_shared_waveform(effective_config,w.symbol_indices,w.symbol_endpoint_values,w.endpoint_standard_normals,lane_parameters=raw["lane_overrides"])
+            mixture_arrays=None
+            if snapshot.mode=='shared_endpoints' and raw.get('level_components'):
+                from .endpoint_mixtures import generate_endpoint_mixture
+                w,mixture_arrays=generate_endpoint_mixture(snapshot,w)
         else:
             raise ValueError("unsupported generator")
         if pattern_result is not None:
@@ -247,6 +255,7 @@ def generate_experiment(snapshot, progress=lambda message:None):
             arrays.update(contexts=history.contexts,endpoint_means=history.endpoint_means,endpoint_sigmas=history.endpoint_sigmas,context_guards=history.guards)
         elif snapshot.mode=="shared_endpoints":
             arrays.update(endpoint_means=w.symbol_amplitudes.copy(),endpoint_sigmas=np.asarray(c.endpoint_sigmas or [0.]*len(c.levels))[w.symbol_indices])
+            if raw.get('level_components'):arrays.update(mixture_arrays)
     if pattern_result is not None:
         arrays.update(pattern_symbols=pattern_result.symbols.copy(),pattern_guards_before=pattern_result.before.copy(),pattern_guards_after=pattern_result.after.copy())
     progress("Computing full-population validation tables")
@@ -255,6 +264,8 @@ def generate_experiment(snapshot, progress=lambda message:None):
     tables=tuple(tables)+(TableData.records("effective_lane_parameters.csv","Effective_Lane_Parameters",effective_parameters(snapshot),kind="configured nominal references; not empirical crossings"),)
     from .pattern_validation import pattern_tables
     tables+=pattern_tables(snapshot,w,arrays,pattern_result)
+    if raw.get('level_components'):
+        tables+=(TableData.records('configured_level_components.csv','Configured_Level_Components',raw['level_components'],kind='prescribed endpoint mixture; random component assignment'),)
     for array in arrays.values():
         array.flags.writeable=False
     if w is not None:
@@ -264,6 +275,7 @@ def generate_experiment(snapshot, progress=lambda message:None):
     return RunData(snapshot.mode,w,MappingProxyType(arrays),tables,
         f"{c.n_symbols:,} {'independent realizations' if w is None else 'retained symbols'}; {len(arrays['segments']):,} eligible 1UI observations; seed {c.seed}. "
         + ("Independent finite lanes: no continuous waveform or 2UI view." if w is None else "Continuous source waveform; shared joins retained.")
+        + (" Effective components: "+component_summary(snapshot)+"; configured full mixtures; labels saved; no channel/sample noise. " if raw.get('level_components') else '')
         + (f" Pattern {pattern_result.metadata['label']}: {pattern_result.metadata['capture_kind']}; preview {pattern_result.metadata['preview_symbols']}; " if pattern_result else ""))
 
 
