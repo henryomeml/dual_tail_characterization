@@ -1,0 +1,30 @@
+# Fixed-phase per-eye eye height
+
+Launch `run_gui.bat`, generate or select a completed run, then open the **Eye Height** tab. Set the measurement phase, two tail probabilities and explicit fit component count (one K for all levels, or comma-separated K per level). Click **Compute EH for selected saved run**. The tab shows separate prescribed, empirical and fitted rows for every adjacent eye. **Show Eye Height analysis plot** displays the boundaries and signed heights; the optional checkbox overlays empirical boundaries on the existing 1UI/2UI plot.
+
+Measurement phase is UI after the transmitted symbol's nominal boundary. The continuous default is 0.5 UI, the saved symbol center. The zero-offset 2UI window starts at boundary k minus 0.5 UI, so that center appears at 1.0 displayed UI. For display offset p, the slice appears at `1 + measurement_phase - 0.5 - p` in the 2UI view. The 1UI view is a center-to-center transition pattern: its nominal crossing at 0.5 UI is not the default EH sampling point. The results identify the clock phase separately from the display projection.
+
+The backend linearly interpolates the saved waveform exactly as the existing eye extractor does, takes one observation per valid retained symbol, and conditions on that transmitted label. Guard symbols and points outside the waveform's valid interval are excluded. No amplitude sorting, threshold classification, rendered pixels, histogram fitting or displayed-trace subset enters the measurement. Independent-lane ensembles require explicit segment phase and start- or end-label conditioning; no continuous waveform is inferred from them.
+
+For eye i, the lower boundary is the upper quantile of level i at `1-alpha_lower`; the upper boundary is the lower quantile of level i+1 at `alpha_upper`. Signed EH is upper minus lower; its amplitude center is their average. EH <= 0 is closed, while a missing boundary produces null EH and an unavailable status. Tail probabilities are one-sided conditional-population targets, not BER or SER.
+
+Prescribed and fitted mixture boundaries use the full weighted CDF. Upper quantiles solve the survival function directly, avoiding subtraction from one. Bracketed solutions check probability residuals; prescribed zero-sigma atoms use generalized-inverse probability intervals. Solver failures are explicit. The solver never substitutes a pooled Gaussian. Empirical boundaries use NumPy `quantile(method="linear")`, Hyndman–Fan type 7. Each contributing side reports its own sample count and N×alpha. The default weak-support flag is N×alpha < 10; linear interpolation cannot supply missing tail observations. This flag is descriptive, not a confidence or compliance criterion.
+
+The scoped 1D Gaussian-mixture fitter takes only samples, explicit K and numerical settings. K=1 uses the sample mean and MLE variance. K>1 uses EM with three data-only initializations: evenly spaced sample quantiles and two seeded sets of sample centers. The best converged start is selected by mean log likelihood. Default seed is 123, maximum iterations 500, absolute variance floor 1e-8 amplitude_unit², and mean log-likelihood tolerance 1e-7. Nonconvergence, collapsed components and insufficient samples are reported. No prescribed weights, means, sigmas or component labels initialize the fit. A converged fit does not establish a correct physical model; automatic component selection is outside this milestone.
+
+For unmodified shared/history endpoint waveforms, endpoint references are valid at measurement phase 0.5 UI. History mixtures use actual observed context weights. Endpoint identity and saved samples are checked. Filtered waveforms and non-endpoint phases retain empirical/fitted estimates but have no presumed pre-filter reference. Independent lanes can use their explicitly configured Gaussian phase-local mixture, including observed lane weights and the correct interpolation noise variance. An absent reference is blank, with a reason; it is never replaced by zero.
+
+Measurement settings belong to each saved run. Editing them immediately marks results stale; Compute or Export applies them to that run without regeneration. Editing generator inputs does not change an existing run. Rendering changes reuse the cached EH result, and rendering itself never invokes analysis. Generation, analysis and export share the existing serialized worker. Export can calculate a missing continuous-run result at default settings, or at that run's explicit settings; it does not invent independent-lane conditioning.
+
+Existing exports now include `eye_height.csv` / workbook **Eye_Height**, `eye_height_components.csv` / **EH_Components**, and `eye_height_settings.csv` / **EH_Settings**. `eye_height_analysis.json` retains the source observation IDs, settings, components, individual statuses and display projection. The summary includes an EH group. Boundaries, EH, errors, counts, support, closure, convergence and reference validity remain distinct fields. Internal whole-level DJ/RJ diagnostics remain separate. Fixed-amplitude EW is a separate [Eye Width analysis](eye_width.md); center-eye iteration, BER/SER conversion and automatic K selection are not implemented.
+
+Reproduce validation from the project directory:
+
+```powershell
+.\run_gui.bat
+.\.venv\Scripts\python.exe scripts\eye_height_validation.py --output runs\eye_height_validation
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe scripts\eye_height_gui_smoke.py
+```
+
+The validation script saves direct prescribed-distribution Gaussian, unequal-sigma/unequal-target, top-broadening and bottom-splitting fixtures separately from the continuous PAM4 run. Unchanged controlled populations reuse the same random draws. Random mixture labels are saved as a between-component statistical structure; no deterministic physical source is claimed. The first fitted validation uses known component counts but data-only fitting. See `runs/eye_height_validation/report.md` for the resulting tables, figures and test results.

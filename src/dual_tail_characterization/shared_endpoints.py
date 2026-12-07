@@ -64,7 +64,7 @@ def generate_shared_endpoints(c):
     return assemble_shared_waveform(c, symbols, endpoints, z)
 
 
-def assemble_shared_waveform(c, symbols, endpoints, z, metadata_extra=None, lane_parameters=None):
+def assemble_shared_waveform(c, symbols, endpoints, z, metadata_extra=None, lane_parameters=None, transition_warp=None):
     """Common connector for already realized endpoints; never redraw amplitudes."""
     from .waveform import Waveform
     s = c.samples_per_ui
@@ -77,7 +77,27 @@ def assemble_shared_waveform(c, symbols, endpoints, z, metadata_extra=None, lane
         lookup={(r["start"],r["end"]):r for r in lane_parameters}
         weight=np.array([connector(np.arange(s)/s,lookup[int(a),int(b)]["kappa"],.5+lookup[int(a),int(b)]["phase_shift"]) for a,b in zip(symbols[:-1],symbols[1:])])
     # Equivalent interpolation form keeps identical endpoints exactly constant.
-    segments = (endpoints[:-1, None] + weight * (endpoints[1:] - endpoints[:-1])[:, None]).ravel()
+    if transition_warp is None:
+        segments = (endpoints[:-1, None] + weight * (endpoints[1:] - endpoints[:-1])[:, None]).ravel()
+    else:
+        # Experimental per-physical-segment time warp, evaluated continuously at
+        # the generator grid. No saved waveform interpolation is used here.
+        from .lane_connector import connector
+        source,target=map(lambda a:np.asarray(a,dtype=float),transition_warp)
+        if source.shape!=(len(symbols)-1,) or target.shape!=source.shape or not np.all(np.isfinite(source)) or not np.all(np.isfinite(target)) or np.any((source<=0)|(source>=1)|(target<=0)|(target>=1)):
+            raise ValueError('transition warp needs one interior source/target phase per physical segment')
+        segments=np.empty((len(symbols)-1,s))
+        lookup={(r['start'],r['end']):r for r in lane_parameters or []}
+        grid=np.arange(s)/s
+        for a,b in sorted(set(zip(map(int,symbols[:-1]),map(int,symbols[1:])))):
+            indices=np.flatnonzero((symbols[:-1]==a)&(symbols[1:]==b))
+            lane=lookup.get((a,b),dict(kappa=kappa,phase_shift=0.))
+            for first in range(0,len(indices),1024):
+                ids=indices[first:first+1024];u0=source[ids,None];u1=target[ids,None]
+                phase=np.where(grid<=u1,grid*u0/u1,u0+(grid-u1)*(1-u0)/(1-u1))
+                weights=connector(phase,lane['kappa'],.5+lane['phase_shift'])
+                segments[ids]=endpoints[ids,None]+weights*(endpoints[ids+1]-endpoints[ids])[:,None]
+        segments=segments.ravel()
     # Each center occurs exactly once; only the very last endpoint is appended.
     final = np.concatenate((segments, endpoints[-1:]))
     time = (.5 + np.arange(len(final)) / s) * c.symbol_period

@@ -193,7 +193,8 @@ def validation_tables(snapshot,w,arrays):
     status_rows.extend([dict(quantity="generation",status="complete",value="no amplitude clipping"),
         dict(quantity="validation population",status="available",value="all eligible observations, independent of displayed trace limit"),
         dict(quantity="Fixed-phase EH / 1D GMM",status="supported",value="computed separately from generation in Eye Height analysis / selected-run export"),
-        dict(quantity="EW / BER / SER",status="unavailable",value="outside fixed-phase EH milestone"),
+        dict(quantity="Fixed-amplitude EW",status="supported",value="separate accepted-crossing analysis; explicit quality thresholds"),
+        dict(quantity="BER / SER",status="unavailable",value="no conversion from conditional amplitude/timing tails"),
         dict(quantity="internal variance diagnostics",status="available" if diagnostics else "unavailable",value="prescribed mixture parameters, actual occurrence weights" if diagnostics else None)])
     tables=[TableData.records("input_effective.csv","Input_Effective",input_effective,kind="input/effective"),
             TableData.records("lane_validation.csv","Lane_Validation",lane_rows),

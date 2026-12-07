@@ -1,0 +1,34 @@
+{
+  "python.defaultInterpreterPath": "C:\\dev\\codex\\dual_tail_characterization\\.venv\\Scripts\\python.exe",
+  "python.terminal.activateEnvironment": true,
+  "terminal.integrated.cwd": "${workspaceFolder}",
+  "chatgpt.openOnStartup": true,
+  "python.analysis.include": [
+    "src",
+    "scripts",
+    "tests",
+    "benchmarks"
+  ],
+  "python.analysis.exclude": [
+    "**/.venv/**",
+    "**/runs/**",
+    "**/drawings/**",
+    "**/validation_releases/**",
+    "**/migration/**"
+  ],
+  "files.watcherExclude": {
+    "**/runs/**": true,
+    "**/drawings/**": true,
+    "**/validation_releases/**": true,
+    "**/migration/**": true
+  },
+  "python-envs.pythonProjects": [
+    {
+      "path": ".",
+      "envManager": "ms-python.python:venv",
+      "packageManager": "ms-python.python:pip"
+    }
+  ],
+  "python.useEnvironmentsExtension": false,
+  "chat.disableAIFeatures": true
+}

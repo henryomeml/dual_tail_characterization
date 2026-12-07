@@ -48,6 +48,11 @@ class ExperimentConfig:
         raw = copy.deepcopy(raw)
         overrides = raw.pop("lane_overrides", [])
         pattern = raw.pop("pattern", None)
+        components=raw.pop("level_components",None)
+        stress=raw.pop("stress_preset",None)
+        calibration=raw.pop('amplitude_calibration',None)
+        quantity=raw.pop('amplitude_quantity',None)
+        impedance=raw.pop('common_impedance_reference',None)
         expected = {"mode", "base", "levels", "lanes", "incoming", "outgoing", "contexts", "noise_model", "preset_name", "output_root"}
         if set(raw) != expected:
             raise ValueError(f"configuration fields missing/unknown: {sorted(set(raw)^expected)}")
@@ -91,7 +96,26 @@ class ExperimentConfig:
         if abs(sum(row["probability"] for row in levels)-1) > 1e-12:
             raise ValueError("Level Properties probability column must sum to one within 1e-12")
         raw["base"] = config.to_dict()
+        if calibration is not None:
+            if not isinstance(calibration,dict) or set(calibration)!={'quantity','calibrated','provenance'}:raise ValueError('amplitude_calibration requires quantity, calibrated, provenance')
+            if calibration['quantity'] not in ('electrical_voltage','linear_optical_power','unspecified') or not isinstance(calibration['calibrated'],bool) or not isinstance(calibration['provenance'],str):raise ValueError('Invalid amplitude calibration metadata')
+            if calibration['quantity']=='linear_optical_power' and calibration['calibrated']:
+                if config.amplitude_unit not in ('W','mW','uW','V','mV','uV') or not calibration['provenance'].strip():raise ValueError('Calibrated optical power requires W or mW or a calibrated linear voltage representation and explicit calibration provenance')
+            raw['amplitude_calibration']=calibration
+        if quantity is not None:
+            if quantity not in ('electrical_voltage','linear_optical_power','unspecified'):raise ValueError('Invalid amplitude_quantity')
+            raw['amplitude_quantity']=quantity
+        if impedance is not None:
+            if not isinstance(impedance,str) or not impedance.strip():raise ValueError('common_impedance_reference must be a nonempty string')
+            raw['common_impedance_reference']=impedance
         n = len(levels)
+        if components is not None:
+            if mode!='shared_endpoints':raise ValueError('Level mixtures require shared_endpoints mode; other modes keep their existing rules')
+            from .endpoint_mixtures import validate_components
+            raw['level_components']=validate_components(components,levels)
+        if stress is not None:
+            if not isinstance(stress,str):raise ValueError('stress_preset must be a name')
+            raw['stress_preset']=stress
         if mode == "independent_lanes":
             fields = ("start", "end", "mean_start", "mean_end", "sigma", "kappa", "center", "weight")
             raw["lanes"] = complete_pairs(raw["lanes"], n, "Lane Properties", fields)
@@ -187,3 +211,22 @@ def clear_preset(mode="shared_endpoints", n=4):
         raw["base"]["shared_kappa"]=10.
     raw["preset_name"]=f"{MODE_NAMES[mode]} PAM{n} — sigma 0.02, kappa 10"
     return ExperimentConfig.parse(raw)
+
+
+SEPARATED_CENTERS_NAME='PAM4 separated eye centers'
+INITIAL_CENTER_SHIFTS={(0,1):-.03,(1,0):-.03,(2,3):.03,(3,2):.03}
+SEPARATED_CENTER_SHIFTS={**INITIAL_CENTER_SHIFTS,(0,2):-.06,(1,3):.06,(3,0):-.02,(0,3):.06}
+
+
+def separated_centers_preset(*,initial=False):
+    """Task 1 symmetric source; only lane midpoint coordinates are changed."""
+    from .lane_parameters import LaneDraft
+    raw=clear_preset().to_dict()
+    raw.update(amplitude_quantity='electrical_voltage',common_impedance_reference='Common fixed impedance reference for the electrical voltage validation preset')
+    raw['base'].update(n_symbols=16000,samples_per_ui=128,seed=123,amplitude_unit='V')
+    for row,sigma in zip(raw['levels'],[.045,.07,.07,.045]):row['sigma']=sigma
+    raw['preset_name']=SEPARATED_CENTERS_NAME+(' — initial assignment' if initial else '')
+    draft=LaneDraft(ExperimentConfig.parse(raw))
+    shifts=INITIAL_CENTER_SHIFTS if initial else SEPARATED_CENTER_SHIFTS
+    for row in draft.rows:row['phase_shift']=shifts.get((row['start'],row['end']),0.)
+    return draft.apply()

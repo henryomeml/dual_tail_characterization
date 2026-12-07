@@ -25,6 +25,8 @@ class LaneEditor(tk.Toplevel):
         header=ttk.Frame(self);header.grid(row=0,column=0,sticky="ew")
         description=("Endpoint means, sigmas and weights are editable." if snapshot.mode=="independent_lanes" else
             "Endpoint means/sigmas are read-only here: use Level Properties or history rule editors.")
+        if snapshot.to_dict().get('level_components'):
+            description='Explicit mixtures are active. Endpoint columns are nominal references. Close this popup and use Level Components to edit amplitude distributions.'
         self.mode_note=ttk.Label(header,text=f"Mode: {snapshot.mode}. {description}\nMore columns are to the RIGHT of kappa. Use the horizontal scrollbar, field selector, or Edit row fields.",wraplength=1000)
         self.mode_note.pack(anchor="w")
         shortcuts=ttk.Frame(header);shortcuts.pack(fill="x",pady=4)
@@ -35,7 +37,7 @@ class LaneEditor(tk.Toplevel):
             values=[k for k in FIELDS if self.editable(k)],width=22)
         self.field_selector.pack(side="left",padx=3)
         if snapshot.mode!="independent_lanes":
-            ttk.Button(shortcuts,text="Edit shared means/sigmas…",command=self.edit_shared_levels).pack(side="left",padx=3)
+            ttk.Button(shortcuts,text="Edit shared means/sigmas…",command=self.edit_shared_levels,state='disabled' if snapshot.to_dict().get('level_components') else 'normal').pack(side="left",padx=3)
             ttk.Button(shortcuts,text="Create editable lane copy…",command=self.create_independent_copy).pack(side="left",padx=3)
         ttk.Button(shortcuts,text="Edit field",command=self.edit_chosen_field).pack(side="left",padx=3)
         frame=ttk.Frame(self);frame.grid(row=1,column=0,sticky="nsew");frame.columnconfigure(0,weight=1);frame.rowconfigure(0,weight=1)

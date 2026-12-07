@@ -25,6 +25,9 @@ GENERAL_FIELDS=(
     ("channel_bandwidth_ghz","Channel bandwidth (GHz; blank = disabled)",""),
     ("noise_std","Additional sample amplitude-noise σ","0"),("amplitude_unit","Amplitude unit","arbitrary units"),
     ("output_root","Output root directory","runs/gui"),
+    ("amplitude_quantity","Physical quantity: electrical_voltage / linear_optical_power / unspecified","unspecified"),
+    ("common_impedance_reference","Common impedance reference (electrical voltage VEC)",""),
+    ("optical_calibration_provenance","Linear optical-power calibration provenance (including proportional voltage)",""),
 )
 
 
@@ -52,6 +55,9 @@ class PamApplication:
         self.mode_var=tk.StringVar(value=MODE_NAMES["shared_endpoints"])
         self.preset_var=tk.StringVar(value="Option 1 PAM4")
         self.noise_model=tk.StringVar(value="trace_offset")
+        from .eh_stress import PRESETS
+        self.stress_var=tk.StringVar(value=next(iter(PRESETS)))
+        self.stress_description=tk.StringVar(value='Draft inputs and selected saved results are separate. Choose a stress preset, then Generate and Compute EH.')
         self.probability_text=tk.StringVar()
         self.input_status=tk.StringVar()
         self.summary=tk.StringVar(value="Generate a run to inspect data. Configuration edits never modify completed runs.")
@@ -114,6 +120,15 @@ class PamApplication:
         mode.grid(row=0,column=1,columnspan=3,sticky="ew",padx=4)
         mode.bind("<<ComboboxSelected>>",lambda event:self.load_snapshot(preset(self.mode_key(),len(self.edit_tables["levels"].rows))))
         ttk.Button(controls,text="Edit Lane Parameters…",command=self.edit_lane_parameters).grid(row=4,column=0,columnspan=4,sticky="ew")
+        from .eh_stress import PRESETS
+        ttk.Label(controls,text='Stress Preset').grid(row=5,column=0,sticky='w')
+        ttk.Combobox(controls,textvariable=self.stress_var,values=tuple(PRESETS),state='readonly').grid(row=5,column=1,columnspan=2,sticky='ew')
+        ttk.Button(controls,text='Load draft',command=self.load_stress_preset).grid(row=5,column=3,sticky='ew')
+        self.generate_eh_button=ttk.Button(controls,text='Generate and Compute EH',command=lambda:self.generate(compute_eh=True))
+        self.generate_eh_button.grid(row=6,column=0,columnspan=4,sticky='ew',pady=3)
+        self.component_button=ttk.Button(controls,text='Level Components…',command=self.edit_level_components)
+        self.component_button.grid(row=7,column=0,columnspan=4,sticky='ew')
+        ttk.Label(controls,textvariable=self.stress_description,wraplength=520).grid(row=8,column=0,columnspan=4,sticky='ew')
         self.generate_button=ttk.Button(controls,text="Generate",command=self.generate)
         self.export_button=ttk.Button(controls,text="Export selected",command=self.export_selected)
         self.remove_button=ttk.Button(controls,text="Remove run",command=self.remove_selected)
@@ -151,6 +166,15 @@ class PamApplication:
         from .eye_height_gui import EyeHeightPanel
         self.eh_panel=EyeHeightPanel(self.notebook,self)
         self.notebook.add(self.eh_panel,text="Eye Height")
+        from .eye_width_gui import EyeWidthPanel
+        self.ew_panel=EyeWidthPanel(self.notebook,self)
+        self.notebook.add(self.ew_panel,text='Eye Width')
+        from .shared_phase_gui import SharedPhasePanel
+        self.shared_phase_panel=SharedPhasePanel(self.notebook,self)
+        self.notebook.add(self.shared_phase_panel,text='Shared Phase')
+        from .amplitude_gui import AmplitudePanel
+        self.amplitude_panel=AmplitudePanel(self.notebook,self)
+        self.notebook.add(self.amplitude_panel,text='Amplitude Metrics')
         self.config_section=tk.StringVar(value="General")
         config_selector=ttk.Combobox(config_host,textvariable=self.config_section,state="readonly",
             values=("General","Test Pattern","Level Properties","Lane Properties","Incoming proposals","Outgoing proposals","Context overrides","Prescribed contexts","Plot controls"))
@@ -207,7 +231,7 @@ class PamApplication:
         body=page.body
         ttk.Label(body,text="Preset").grid(row=0,column=0,sticky="w",padx=5)
         self.preset_box=ttk.Combobox(body,textvariable=self.preset_var,state="readonly",
-            values=("NRZ / PAM2 alternating","NRZ / PAM2 shared endpoints","PAM2 editable independent lanes","Option 2 PAM2","Continuous PAM2","Original customized PAM4","Editable PAM4 lanes","Option 1 PAM4","Option 2 PAM4","Continuous PAM4","Option 1 PAM8"))
+            values=("NRZ / PAM2 alternating","NRZ / PAM2 shared endpoints","PAM2 editable independent lanes","Option 2 PAM2","Continuous PAM2","Original customized PAM4","Editable PAM4 lanes","Option 1 PAM4","Option 2 PAM4","Continuous PAM4","Option 1 PAM8","PAM4 separated eye centers"))
         self.preset_box.grid(row=0,column=1,sticky="ew",padx=5)
         self.preset_box.bind("<<ComboboxSelected>>",self.choose_preset)
         tools=ttk.Frame(body)
@@ -315,7 +339,7 @@ class PamApplication:
         controls={key:var for key,var in self.plot_vars.items() if key not in ("style","density_edges")}
         for row,(key,var) in enumerate(controls.items()):
             ttk.Label(page.body,text=labels.get(key,key.replace('_',' ').title()),wraplength=230).grid(row=row,column=0,sticky="w",padx=5,pady=5)
-            if key in ("reference_lines","eh_overlay"):
+            if key in ("reference_lines","eh_overlay","ew_overlay"):
                 widget=ttk.Checkbutton(page.body,variable=var)
             elif key in choices:
                 widget=ttk.Combobox(page.body,textvariable=var,values=choices[key],state="readonly")
@@ -331,7 +355,7 @@ class PamApplication:
     def _menus(self):
         menu=tk.Menu(self.root)
         file_menu=tk.Menu(menu,tearoff=False)
-        for label,command in (("Load configuration JSON…",self.load_json),("Save configuration JSON…",self.save_json),("Import active table CSV…",self.import_csv),("Export active table CSV…",self.export_csv),("Export selected run",self.export_selected)):
+        for label,command in (("Open saved run…",self.open_saved_run),("Load configuration JSON…",self.load_json),("Save configuration JSON…",self.save_json),("Import active table CSV…",self.import_csv),("Export active table CSV…",self.export_csv),("Export selected run",self.export_selected)):
             file_menu.add_command(label=label,command=command)
         file_menu.add_separator()
         file_menu.add_command(label="Exit",command=self.close)
@@ -357,9 +381,17 @@ class PamApplication:
         self.loading=True
         self.raw=snapshot.to_dict()
         raw,c=self.raw,snapshot.config
+        if raw.get('level_components'):
+            from .endpoint_mixtures import component_summary
+            self.stress_description.set('DRAFT '+raw.get('stress_preset','custom mixtures')+': '+component_summary(snapshot)+' — Level Components are authoritative. Generate a new run after editing.')
+        else:self.stress_description.set('Draft inputs are separate from selected saved results. Load a Stress Preset or edit Level Properties, then generate a new run.')
         self.mode_var.set(MODE_NAMES[snapshot.mode])
         names=dict(independent_lanes="Editable PAM4 lanes",shared_endpoints="Option 1 PAM4",history_endpoints="Option 2 PAM4",continuous_filter="Continuous PAM4")
+        self.fields["amplitude_quantity"].set(raw.get("amplitude_quantity",raw.get("amplitude_calibration",{}).get("quantity","unspecified")))
+        self.fields["common_impedance_reference"].set(raw.get("common_impedance_reference",""))
+        self.fields["optical_calibration_provenance"].set(raw.get("amplitude_calibration",{}).get("provenance","") if raw.get("amplitude_calibration",{}).get("quantity")=="linear_optical_power" and raw.get("amplitude_calibration",{}).get("calibrated") else "")
         self.preset_var.set("Original customized PAM4" if snapshot==benchmark_preset("independent_lanes",4) else names.get(snapshot.mode,raw["preset_name"]) if len(c.levels)==4 else raw["preset_name"])
+        if raw["preset_name"]=="PAM4 separated eye centers":self.preset_var.set(raw["preset_name"])
         values=dict(level_count=len(c.levels),symbol_period_ps=c.symbol_period*1e12,samples_per_ui=c.samples_per_ui,n_symbols=c.n_symbols,seed=c.seed,
             sequence="" if c.sequence is None else json.dumps(c.sequence),transition_10_90_ui=c.transition_10_90_ui,shared_kappa="" if c.shared_kappa is None else c.shared_kappa,
             channel_bandwidth_ghz="" if c.channel_bandwidth_hz is None else c.channel_bandwidth_hz/1e9,noise_std=c.noise_std,amplitude_unit=c.amplitude_unit,
@@ -394,6 +426,7 @@ class PamApplication:
     def _set_capabilities(self):
         mode=self.mode_key()
         cap=capabilities(mode)
+        self.component_button.configure(state='normal' if mode=='shared_endpoints' else 'disabled')
         for key,enabled in (("channel_bandwidth_ghz",cap["channel_edit"]),("noise_std",cap["additive_edit"]),
             ("sequence",cap["explicit_edit"]),("shared_kappa",mode in ("shared_endpoints","history_endpoints")),("transition_10_90_ui",mode!="independent_lanes")):
             self.entries[key].configure(state="normal" if enabled else "disabled")
@@ -413,6 +446,7 @@ class PamApplication:
             history_endpoints="Option 2: edit incoming/outgoing proposals and optional context overrides. Shared M=(incoming+outgoing)/2 endpoints are controlled history dependence, not an exact reconstruction of arbitrary independent lanes. Per-lane κ and exact midpoint shifts; no channel or additive sample noise.",
             continuous_filter="Continuous logistic smoothing and optional causal low-pass channel. Endpoint-sigma/lane-proposal edits are unavailable. Channel ISI, additive sample noise and display phase are separate settings.")
         self.support_note.set(notes[mode])
+        if self.raw.get('level_components'):self.support_note.set('Explicit endpoint mixtures are active: use Level Components for amplitude means/sigmas. Level Properties and lane endpoints show nominal references, not a single-Gaussian replacement. '+notes[mode])
 
     def edit_lane_parameters(self):
         try:
@@ -424,10 +458,35 @@ class PamApplication:
         except Exception as exc:
             messagebox.showerror("Lane parameters",str(exc),parent=self.root)
 
+    def load_stress_preset(self):
+        from .eh_stress import stress_preset,PRESETS
+        name=self.stress_var.get();snapshot=stress_preset(name)
+        self.load_snapshot(snapshot)
+        self.plot_vars['view'].set('2UI eye');self.plot_vars['display_phase'].set('0')
+        self.plot_vars['time_bins_per_ui'].set('16');self.plot_vars['amplitude_min'].set('-1.5');self.plot_vars['amplitude_max'].set('5.0')
+        self.stress_description.set('DRAFT: '+name+' — '+PRESETS[name]+' Generate a new run to apply; saved results are unchanged.')
+
+    def edit_level_components(self):
+        try:
+            snapshot=self.gather_snapshot()
+            if snapshot.mode!='shared_endpoints':raise ValueError('Level Components require shared symbol endpoints')
+            from .level_component_editor import LevelComponentEditor
+            LevelComponentEditor(self.root,snapshot,self.load_snapshot)
+        except ValueError as exc:messagebox.showerror('Level Components',str(exc),parent=self.root)
+
     def gather_snapshot(self):
         raw=copy.deepcopy(self.raw)
         raw["mode"]=self.mode_key()
         raw["output_root"]=self.fields["output_root"].get().strip()
+        quantity=self.fields["amplitude_quantity"].get().strip()
+        if quantity and quantity!="unspecified":raw["amplitude_quantity"]=quantity
+        else:raw.pop("amplitude_quantity",None)
+        impedance=self.fields["common_impedance_reference"].get().strip()
+        if impedance:raw["common_impedance_reference"]=impedance
+        else:raw.pop("common_impedance_reference",None)
+        optical=self.fields["optical_calibration_provenance"].get().strip()
+        if optical:raw["amplitude_calibration"]=dict(quantity="linear_optical_power",calibrated=True,provenance=optical)
+        elif raw.get("amplitude_calibration",{}).get("quantity")=="linear_optical_power":raw.pop("amplitude_calibration")
         n=number(self.fields["level_count"].get(),"PAM level count",True)
         raw["levels"]=copy.deepcopy(self.edit_tables["levels"].rows)
         if n!=len(raw["levels"]):
@@ -536,6 +595,9 @@ class PamApplication:
         editable=set(row)-({"level_id"} if key=="levels" else {"start","end"} if key in ("lanes","incoming","outgoing") else set())
         cap=capabilities(self.mode_key())
         if key=="levels":
+            if self.raw.get('level_components'):
+                editable.discard('mean');editable.discard('sigma')
+                self.log('Component distributions are active: edit amplitude means/sigmas in Level Components; level-table means remain nominal references.')
             if not cap["endpoint_sigma_edit"]:
                 editable.discard("sigma")
             if not cap["probability_edit"]:
@@ -552,7 +614,8 @@ class PamApplication:
             self.edit_tables[key].rows[index]=result
             self.edit_tables[key].redraw()
             self._inputs_changed()
-        RecordDialog(self.root,f"Edit {key} row {index+1}",row,editable,validate,apply)
+        title='Edit probabilities — amplitude fields use Level Components' if key=='levels' and self.raw.get('level_components') else f'Edit {key} row {index+1}'
+        RecordDialog(self.root,title,row,editable,validate,apply)
 
     def add_row(self,key):
         if key=="levels":
@@ -605,6 +668,9 @@ class PamApplication:
 
     def choose_preset(self,event=None):
         name=self.preset_var.get()
+        if name=='PAM4 separated eye centers':
+            from .experiment_config import separated_centers_preset
+            self.load_snapshot(separated_centers_preset());self.preset_var.set(name);return
         if name in self.custom_presets:
             self.load_snapshot(self.custom_presets[name])
             self.preset_var.set(name)
@@ -662,6 +728,9 @@ class PamApplication:
 
     def import_csv(self):
         key=self._active_table_key()
+        if key=='levels' and self.raw.get('level_components'):
+            messagebox.showinfo('Explicit components active','Use Level Components to edit amplitude distributions. A scalar level CSV cannot represent the active mixtures.',parent=self.root)
+            return
         if key is None or not self._row_editable(key):
             messagebox.showinfo("Read-only table","Select an editable configuration table. Derived lanes cannot be imported as contradictory endpoints.",parent=self.root)
             return
@@ -700,20 +769,31 @@ class PamApplication:
 
     def plot_settings(self):
         raw={key:var.get() for key,var in self.plot_vars.items()}
-        for key in ("max_traces","time_bins_per_ui","amplitude_bins","level","lane_start","lane_end","supersampling"):
+        for key in ("max_traces","time_bins_per_ui","amplitude_bins","level","lane_start","lane_end","supersampling","ew_eye"):
             raw[key]=number(raw[key],key,True)
         for key in ("sample_phase","display_phase"):
             raw[key]=number(raw[key],key)
+        for key in ('amplitude_min','amplitude_max'):
+            raw[key]=None if str(raw[key]).lower() in ('','none') else number(raw[key],key)
         return PlotSettings(**raw)
 
-    def generate(self):
+    def generate(self,compute_eh=False):
         try:
             snapshot=self.gather_snapshot()
             settings=self.plot_settings()
             if settings.time_bins_per_ui>snapshot.config.samples_per_ui:
                 raise ValueError("Time bins per UI must not exceed samples per UI")
-            record=self.controller.start(snapshot,settings,snapshot.to_dict()["output_root"])
+            if compute_eh:
+                from .eh_stress import stress_settings
+                eh_settings=stress_settings(snapshot) if snapshot.mode=='shared_endpoints' else self.eh_panel.settings()
+                if snapshot.mode=='independent_lanes' and eh_settings.conditioning=='symbol':raise ValueError('Independent lanes require explicit phase and start/end conditioning in the Eye Height tab')
+            else:eh_settings=None
+            record=self.controller.start(snapshot,settings,snapshot.to_dict()["output_root"],eh_settings=eh_settings)
             self.eh_panel.load(record)
+            self.ew_panel.load(record)
+            self.shared_phase_panel.load(record)
+            self.amplitude_panel.refresh()
+            self.figure.clear();ax=self.figure.add_subplot(111);ax.text(.5,.5,f'New run {record.run_id[:8]} generating…\nPrevious results do not apply to this run.',ha='center',transform=ax.transAxes);self.canvas.draw_idle()
             self.history.insert("","end",iid=record.run_id,text=record.run_id[:8],values=(snapshot.mode,"running",record.created_at[11:19]))
             self.history.selection_set(record.run_id)
             self._update_busy()
@@ -724,6 +804,8 @@ class PamApplication:
     def export_selected(self):
         try:
             if self.eh_panel.dirty:self.eh_panel.apply()
+            if self.ew_panel.dirty:self.ew_panel.apply()
+            if self.shared_phase_panel.dirty:self.shared_phase_panel.apply()
             self.controller.export_selected()
             self._update_busy()
             self.log("Exporting the selected run's stored configuration, data and plot settings.")
@@ -746,6 +828,19 @@ class PamApplication:
             self._show_validation()
             self._update_summary()
 
+    def open_saved_run(self):
+        directory=filedialog.askdirectory(parent=self.root,title='Open exported run directory')
+        if not directory:return
+        try:
+            record=self.controller.open_saved(directory)
+            self.load_snapshot(record.snapshot)
+            self.history.insert('', 'end',iid=record.run_id,text=record.run_id[:8],values=(record.snapshot.mode,'restored',record.created_at[11:19]))
+            self.history.selection_set(record.run_id)
+            self._select_history()
+            self.log('Restored saved waveform and cached analyses; no regeneration. New exports use '+record.output_directory)
+        except (ValueError,RuntimeError,OSError,KeyError,TypeError) as exc:
+            messagebox.showerror('Cannot open saved run',str(exc),parent=self.root)
+
     def load_run_inputs(self):
         record=self.controller.records.get(self.controller.selected_id)
         if record:
@@ -758,6 +853,9 @@ class PamApplication:
         self.controller.selected_id=selection[0]
         record=self.controller.records[selection[0]]
         self.eh_panel.load(record)
+        self.ew_panel.load(record)
+        self.shared_phase_panel.load(record)
+        self.amplitude_panel.refresh()
         for key,value in asdict(record.plot_settings).items():
             self.plot_vars[key].set(value)
         self._show_validation()
@@ -813,6 +911,9 @@ class PamApplication:
             render_run(self.figure,record,settings)
             self.controller.set_plot(record.run_id,settings)
             self.eh_panel.refresh()
+            self.ew_panel.refresh()
+            self.shared_phase_panel.refresh()
+            self.amplitude_panel.refresh()
             self.canvas.draw_idle()
         except ValueError as exc:
             self.log(f"Plot settings invalid: {exc}")
@@ -821,15 +922,15 @@ class PamApplication:
     def _update_summary(self):
         record=self.controller.records.get(self.controller.selected_id)
         if record:
-            stale="INPUTS DIFFER — selected stored result remains valid" if self.controller.is_stale(record) else "Inputs match selected snapshot"
-            self.summary.set(f"{record.snapshot.mode} · {record.status} · {stale}\n{record.data.summary if record.data else record.error or 'Worker in progress'}\nOutput: {record.output_directory}")
+            stale="DRAFT INPUTS DIFFER — Generate a new run; selected saved results are unchanged" if self.controller.is_stale(record) else "Draft inputs match selected saved snapshot"
+            self.summary.set(f"Selected saved run {record.run_id[:8]} · {record.snapshot.to_dict().get('stress_preset',record.snapshot.mode)} · {record.status} · {stale}\n{record.data.summary if record.data else record.error or 'Worker in progress'}\nOutput: {record.output_directory}")
 
     def _update_busy(self):
         busy=self.controller.busy
         if busy==self.last_busy:
             return
         self.last_busy=busy
-        for button in (self.generate_button,self.export_button,self.remove_button):
+        for button in (self.generate_button,self.generate_eh_button,self.export_button,self.remove_button):
             button.state(["disabled"] if busy else ["!disabled"])
         if busy:
             self.busy_text.set("Worker busy; numerical/export actions are serialized")
@@ -853,20 +954,31 @@ class PamApplication:
                 run_id,_,kind,payload=event
                 if kind=="log":
                     self.log(str(payload))
-                elif kind in ("generated","failed","exported","export_failed","eye_height","eye_height_failed"):
+                elif kind in ("generated","failed","exported","export_failed","eye_height","eye_height_failed","eye_width","eye_width_failed","shared_phase","shared_phase_failed","eye_timing","eye_timing_failed","amplitude","amplitude_failed"):
                     record=self.controller.records[run_id]
                     if kind=="eye_height" and self.controller.selected_id==run_id and self.eh_panel.dirty:
-                        record=replace(record,eh_result=None)
+                        record=replace(record,eh_result=None,ew_result=None)
                         self.controller.records[run_id]=record
+                    if kind=='eye_width' and self.controller.selected_id==run_id and self.ew_panel.dirty:
+                        record=replace(record,ew_result=None);self.controller.records[run_id]=record
+                    if kind=='shared_phase' and self.controller.selected_id==run_id and self.shared_phase_panel.dirty:
+                        record=replace(record,shared_phase_result=None,eye_timing_result=None,amplitude_result=None);self.controller.records[run_id]=record
                     self.history.item(run_id,values=(record.snapshot.mode,record.status,record.created_at[11:19]))
-                    detail=f"{len(payload.rows)} per-eye estimate rows; waveform unchanged" if kind=="eye_height" else payload if kind!='generated' else record.data.summary
+                    detail=f"{len(payload.rows)} per-eye estimate rows; waveform unchanged" if kind in ("eye_height","eye_width") else payload if kind!='generated' else record.data.summary
+                    if kind=='amplitude':detail=f"{len(payload.eyes)} empirical eye rows; saved waveform and Tasks 1/2 unchanged"
+                    if kind=='shared_phase':detail=f"{payload.status}; center {payload.center_eye_id}; {payload.iteration_count} updates; saved waveform unchanged"
                     self.log(f"{run_id[:8]} {kind}: {detail}")
                     if self.controller.selected_id==run_id:
                         self.eh_panel.refresh()
+                        self.ew_panel.refresh()
+                        self.shared_phase_panel.refresh()
+                        self.amplitude_panel.refresh()
                         self._show_validation()
                         self._update_summary()
-                        if kind in ("generated","eye_height"):
+                        if kind in ("generated","eye_height","eye_width","shared_phase","eye_timing","amplitude"):
                             self.replot()
+                        if kind in ('failed','eye_height_failed','eye_width_failed','shared_phase_failed','eye_timing_failed','amplitude_failed'):
+                            self.figure.clear();ax=self.figure.add_subplot(111);ax.text(.5,.5,f'Run {run_id[:8]} {kind}\n{payload}',ha='center',va='center',wrap=True,transform=ax.transAxes);self.canvas.draw_idle()
         except queue.Empty:
             pass
         self._update_busy()
