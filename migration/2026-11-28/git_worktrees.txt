@@ -1,0 +1,4 @@
+worktree C:/Users/henry/OneDrive/Documents/ChatGPT/dual_tail_characterization
+HEAD eea93a0c9dadb2b50723eb4a07f66a92f4138369
+branch refs/heads/main
+

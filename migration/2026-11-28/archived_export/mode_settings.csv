@@ -1,0 +1,5 @@
+parameter,value,status
+mode,shared_endpoints,configured
+noise_model,trace_offset,configured
+preset_name,PAM4 separated eye centers,configured
+output_root,C:\Users\henry\OneDrive\Documents\ChatGPT\dual_tail_characterization\validation_releases\2026-11-28\results\workflow\generated,configured

@@ -1,0 +1,974 @@
+diff --git a/src/dual_tail_characterization/cli.py b/src/dual_tail_characterization/cli.py
+index e5119c8..35799f4 100644
+--- a/src/dual_tail_characterization/cli.py
++++ b/src/dual_tail_characterization/cli.py
+@@ -9,6 +9,12 @@ from .export import save_run
+ 
+ def main():
+     parser = argparse.ArgumentParser(description="Continuous PAM waveform and paired eye views")
++    parser.add_argument("--experiment-config",type=Path,help="Complete GUI configuration, including test pattern and lane settings")
++    parser.add_argument("--test-pattern",help="Pattern backend ID (e.g. PRBS13Q, PRBS31Q, JP03A, custom_square)")
++    parser.add_argument("--pattern-json",type=Path,help="Pattern settings JSON; waveform/levels remain independent")
++    parser.add_argument("--pattern-offset",type=int,help="Start offset in symbols, separate from --phase-ui")
++    parser.add_argument("--symbols",type=int,help="Requested symbols for a pattern/experiment run")
++    parser.add_argument("--list-patterns",action="store_true",help="List verified profiles and unavailable pattern reasons")
+     parser.add_argument("--config", type=Path, help="JSON Config fields")
+     parser.add_argument("--shared-endpoint-demo", action="store_true", help="Generate the customized shared-symbol-endpoint PAM4 validation run and workbook")
+     parser.add_argument("--output", type=Path, default=Path("runs/default"))
+@@ -20,6 +26,38 @@ def main():
+     parser.add_argument("--no-reference-lines", action="store_true")
+     parser.add_argument("--csv-ui", type=float, nargs=2, metavar=("START", "END"))
+     args = parser.parse_args()
++    if args.list_patterns:
++        from .test_patterns import CATALOG
++        print(json.dumps(CATALOG,indent=2));return
++    if args.experiment_config or args.test_pattern or args.pattern_json or args.pattern_offset is not None or args.symbols is not None:
++        if args.examples or args.config or args.shared_endpoint_demo or args.csv_ui is not None:
++            parser.error("Pattern/experiment flags cannot be combined with legacy --config, --examples, --shared-endpoint-demo or --csv-ui")
++        from .experiment_config import ExperimentConfig, clear_preset
++        from .experiment_backend import generate_experiment
++        from .experiment_export import export_run
++        from .experiment_plotting import PlotSettings
++        from .run_controller import RunRecord, now
++        raw=json.loads(args.experiment_config.read_text(encoding="utf-8")) if args.experiment_config else clear_preset().to_dict()
++        if args.pattern_json:raw["pattern"]=json.loads(args.pattern_json.read_text(encoding="utf-8"))
++        if args.test_pattern:
++            raw["pattern"]=dict(raw.get("pattern",{}),name=args.test_pattern)
++        if args.pattern_offset is not None:
++            if "pattern" not in raw:parser.error("--pattern-offset requires a selected pattern")
++            raw["pattern"]["offset_symbols"]=args.pattern_offset
++        if args.symbols is not None:raw["base"]["n_symbols"]=args.symbols
++        try:
++            if raw.get("pattern"):
++                from .test_patterns import with_pattern
++                snapshot=with_pattern(raw,raw["pattern"])
++            else:snapshot=ExperimentConfig.parse(raw)
++            settings=PlotSettings(view="1UI pattern" if snapshot.mode=="independent_lanes" else "2UI eye",
++                style="traces" if args.mode=="overlay" else "combined",eye_rendering="Smooth Eye" if args.mode=="overlay" else "Raw Counts",display_phase=args.phase_ui or 0.,
++                amplitude_bins=args.amplitude_bins,time_bins_per_ui=args.time_bins_per_ui or min(64,snapshot.config.samples_per_ui),
++                reference_lines=not args.no_reference_lines,lane_end=len(snapshot.config.levels)-1)
++            record=RunRecord("cli_pattern","cli_pattern",snapshot,settings,str(args.output),"complete",now(),now(),generate_experiment(snapshot))
++            print(export_run(record))
++        except (ValueError,TypeError) as exc:parser.error(str(exc))
++        return
+     if args.shared_endpoint_demo:
+         if args.examples or args.config:
+             parser.error("--shared-endpoint-demo cannot be combined with --examples or --config")
+diff --git a/src/dual_tail_characterization/experiment_backend.py b/src/dual_tail_characterization/experiment_backend.py
+index 4033d00..9f22d73 100644
+--- a/src/dual_tail_characterization/experiment_backend.py
++++ b/src/dual_tail_characterization/experiment_backend.py
+@@ -193,7 +193,8 @@ def validation_tables(snapshot,w,arrays):
+     status_rows.extend([dict(quantity="generation",status="complete",value="no amplitude clipping"),
+         dict(quantity="validation population",status="available",value="all eligible observations, independent of displayed trace limit"),
+         dict(quantity="Fixed-phase EH / 1D GMM",status="supported",value="computed separately from generation in Eye Height analysis / selected-run export"),
+-        dict(quantity="EW / BER / SER",status="unavailable",value="outside fixed-phase EH milestone"),
++        dict(quantity="Fixed-amplitude EW",status="supported",value="separate accepted-crossing analysis; explicit quality thresholds"),
++        dict(quantity="BER / SER",status="unavailable",value="no conversion from conditional amplitude/timing tails"),
+         dict(quantity="internal variance diagnostics",status="available" if diagnostics else "unavailable",value="prescribed mixture parameters, actual occurrence weights" if diagnostics else None)])
+     tables=[TableData.records("input_effective.csv","Input_Effective",input_effective,kind="input/effective"),
+             TableData.records("lane_validation.csv","Lane_Validation",lane_rows),
+diff --git a/src/dual_tail_characterization/experiment_config.py b/src/dual_tail_characterization/experiment_config.py
+index 1d6619f..dd3da41 100644
+--- a/src/dual_tail_characterization/experiment_config.py
++++ b/src/dual_tail_characterization/experiment_config.py
+@@ -48,6 +48,11 @@ class ExperimentConfig:
+         raw = copy.deepcopy(raw)
+         overrides = raw.pop("lane_overrides", [])
+         pattern = raw.pop("pattern", None)
++        components=raw.pop("level_components",None)
++        stress=raw.pop("stress_preset",None)
++        calibration=raw.pop('amplitude_calibration',None)
++        quantity=raw.pop('amplitude_quantity',None)
++        impedance=raw.pop('common_impedance_reference',None)
+         expected = {"mode", "base", "levels", "lanes", "incoming", "outgoing", "contexts", "noise_model", "preset_name", "output_root"}
+         if set(raw) != expected:
+             raise ValueError(f"configuration fields missing/unknown: {sorted(set(raw)^expected)}")
+@@ -91,7 +96,26 @@ class ExperimentConfig:
+         if abs(sum(row["probability"] for row in levels)-1) > 1e-12:
+             raise ValueError("Level Properties probability column must sum to one within 1e-12")
+         raw["base"] = config.to_dict()
++        if calibration is not None:
++            if not isinstance(calibration,dict) or set(calibration)!={'quantity','calibrated','provenance'}:raise ValueError('amplitude_calibration requires quantity, calibrated, provenance')
++            if calibration['quantity'] not in ('electrical_voltage','linear_optical_power','unspecified') or not isinstance(calibration['calibrated'],bool) or not isinstance(calibration['provenance'],str):raise ValueError('Invalid amplitude calibration metadata')
++            if calibration['quantity']=='linear_optical_power' and calibration['calibrated']:
++                if config.amplitude_unit not in ('W','mW','uW','V','mV','uV') or not calibration['provenance'].strip():raise ValueError('Calibrated optical power requires W or mW or a calibrated linear voltage representation and explicit calibration provenance')
++            raw['amplitude_calibration']=calibration
++        if quantity is not None:
++            if quantity not in ('electrical_voltage','linear_optical_power','unspecified'):raise ValueError('Invalid amplitude_quantity')
++            raw['amplitude_quantity']=quantity
++        if impedance is not None:
++            if not isinstance(impedance,str) or not impedance.strip():raise ValueError('common_impedance_reference must be a nonempty string')
++            raw['common_impedance_reference']=impedance
+         n = len(levels)
++        if components is not None:
++            if mode!='shared_endpoints':raise ValueError('Level mixtures require shared_endpoints mode; other modes keep their existing rules')
++            from .endpoint_mixtures import validate_components
++            raw['level_components']=validate_components(components,levels)
++        if stress is not None:
++            if not isinstance(stress,str):raise ValueError('stress_preset must be a name')
++            raw['stress_preset']=stress
+         if mode == "independent_lanes":
+             fields = ("start", "end", "mean_start", "mean_end", "sigma", "kappa", "center", "weight")
+             raw["lanes"] = complete_pairs(raw["lanes"], n, "Lane Properties", fields)
+@@ -187,3 +211,22 @@ def clear_preset(mode="shared_endpoints", n=4):
+         raw["base"]["shared_kappa"]=10.
+     raw["preset_name"]=f"{MODE_NAMES[mode]} PAM{n} — sigma 0.02, kappa 10"
+     return ExperimentConfig.parse(raw)
++
++
++SEPARATED_CENTERS_NAME='PAM4 separated eye centers'
++INITIAL_CENTER_SHIFTS={(0,1):-.03,(1,0):-.03,(2,3):.03,(3,2):.03}
++SEPARATED_CENTER_SHIFTS={**INITIAL_CENTER_SHIFTS,(0,2):-.06,(1,3):.06,(3,0):-.02,(0,3):.06}
++
++
++def separated_centers_preset(*,initial=False):
++    """Task 1 symmetric source; only lane midpoint coordinates are changed."""
++    from .lane_parameters import LaneDraft
++    raw=clear_preset().to_dict()
++    raw.update(amplitude_quantity='electrical_voltage',common_impedance_reference='Common fixed impedance reference for the electrical voltage validation preset')
++    raw['base'].update(n_symbols=16000,samples_per_ui=128,seed=123,amplitude_unit='V')
++    for row,sigma in zip(raw['levels'],[.045,.07,.07,.045]):row['sigma']=sigma
++    raw['preset_name']=SEPARATED_CENTERS_NAME+(' — initial assignment' if initial else '')
++    draft=LaneDraft(ExperimentConfig.parse(raw))
++    shifts=INITIAL_CENTER_SHIFTS if initial else SEPARATED_CENTER_SHIFTS
++    for row in draft.rows:row['phase_shift']=shifts.get((row['start'],row['end']),0.)
++    return draft.apply()
+diff --git a/src/dual_tail_characterization/experiment_export.py b/src/dual_tail_characterization/experiment_export.py
+index 0ae0a71..ae0b827 100644
+--- a/src/dual_tail_characterization/experiment_export.py
++++ b/src/dual_tail_characterization/experiment_export.py
+@@ -33,6 +33,33 @@ def export_run(record):
+     if eh is not None:
+         tables.extend(t.export_table() for t in result_tables(eh))
+         eh_status="available; see individual estimate and validity statuses"
++    from .eye_width import width_tables
++    from .eye_width_plotting import current_width
++    ew=current_width(record)
++    tables.extend(t.export_table() for t in width_tables(ew,record.ew_settings))
++    if ew is not None:
++        from .ew_analytical import analytical_reference,analytical_tables
++        reference=analytical_reference(record.snapshot,ew)
++        tables.extend(t.export_table() for t in analytical_tables(reference))
++        (output/'ew_analytical_reference.json').write_text(json.dumps(reference,indent=2,allow_nan=False),encoding='utf-8')
++    from .shared_phase import shared_phase_tables
++    from .shared_phase_plotting import current_shared_phase
++    sp=current_shared_phase(record)
++    tables.extend(t.export_table() for t in shared_phase_tables(sp,getattr(record,'shared_phase_settings',None)))
++    from .eye_timing import current_eye_timing,timing_tables,waveform_signature
++    timing=current_eye_timing(record)
++    if timing and timing.waveform_signature!=waveform_signature(record):timing=None
++    tables.extend(t.export_table() for t in timing_tables(timing))
++    from .amplitude_metrics import current_amplitude_metrics,amplitude_tables
++    amplitude=current_amplitude_metrics(record)
++    if amplitude and amplitude.source_signature!=waveform_signature(record):amplitude=None
++    tables.extend(t.export_table() for t in amplitude_tables(amplitude))
++    from .eye_opening_overlay import overlay_geometry
++    opening=overlay_geometry(record)
++    if opening['status']=='available':
++        tables.append(RunTable.from_records('dual_tail_eyes.csv','Dual_Tail_Overlay',opening['eyes'],kind='derived empirical drawing geometry; straight guides are not contours'))
++        vertices=[dict(run_id=record.run_id,eye_id=row['eye_id'],kind=kind,**point) for row in opening['eyes'] for kind,points in [('diamond',row['vertices']),('full_width_marker',row['full_width_markers'])] for point in points]
++        tables.append(RunTable.from_records('dual_tail_vertices.csv','Dual_Tail_Vertices',vertices,kind='unwrapped common UI coordinates'))
+     from .eye_height_plotting import slice_coordinate
+     display_projection=dict(view=record.plot_settings.view,display_offset_ui=record.plot_settings.display_phase,
+         sampling_slice_displayed_ui=slice_coordinate(record,record.plot_settings),note="display projection only; never used to measure EH")
+@@ -68,6 +95,7 @@ def export_run(record):
+             (output/"config.json").write_text(record.snapshot.snapshot_json,encoding="utf-8")
+             (output/"summary.json").write_text(json.dumps(dict(mode=record.snapshot.mode,summary=record.data.summary,waveform_status="unavailable",two_ui_status="unavailable"),indent=2),encoding="utf-8")
+         # All snapshots and settings belong to this selected run, not the editor.
++        (output/'run_data_tables.json').write_text(json.dumps([asdict(t) for t in record.data.tables],indent=2,allow_nan=False),encoding='utf-8')
+         (output/"gui_config.json").write_text(record.snapshot.snapshot_json,encoding="utf-8")
+         (output/"gui_plot_settings.json").write_text(json.dumps(asdict(record.plot_settings),indent=2),encoding="utf-8")
+         views=[record.plot_settings.view]
+@@ -75,7 +103,7 @@ def export_run(record):
+             views=list(dict.fromkeys([*views,"1UI pattern","Level histogram","Lane histogram"]))
+         renderings={}
+         def save_display(settings,filename):
+-            figure=Figure(figsize=(9,5),dpi=150)
++            figure=Figure(figsize=(13,10) if settings.view=='Eye Width' else (9,5),dpi=150)
+             FigureCanvasAgg(figure)
+             histogram=render_run(figure,record,settings)
+             metadata=dict(getattr(figure,"_eye_render_metadata",{}),run_id=record.run_id,
+@@ -99,11 +127,39 @@ def export_run(record):
+             view="1UI pattern" if length==1 else "2UI eye"
+             save_display(replace(record.plot_settings,view=view,eye_rendering="Raw Counts"),f"eye_{length}ui_raw_counts")
+             save_display(replace(record.plot_settings,view=view,eye_rendering="Smooth Eye"),f"eye_{length}ui_smooth")
++        if ew is not None:
++            for eye in sorted(set(r['eye_id'] for r in ew.rows)):
++                save_display(replace(record.plot_settings,view='Eye Width',ew_eye=eye),f'ew_eye_{eye}_diagnostics')
++        (output/'shared_phase_analysis.json').write_text(json.dumps(asdict(sp) if sp else dict(status='not computed or stale',settings=asdict(record.shared_phase_settings) if record.shared_phase_settings else None),indent=2,allow_nan=False),encoding='utf-8')
++        (output/'amplitude_analysis.json').write_text(json.dumps(asdict(amplitude) if amplitude else dict(status='not computed or stale'),indent=2,allow_nan=False),encoding='utf-8')
++        (output/'eye_timing_analysis.json').write_text(json.dumps(asdict(timing) if timing else dict(status='not computed or stale'),indent=2,allow_nan=False),encoding='utf-8')
++        if timing or (output/'eye_timing_geometry.png').exists():
++            save_display(replace(record.plot_settings,view='2UI eye'),'eye_timing_geometry')
++            save_display(replace(record.plot_settings,view='Eye Center Offsets'),'eye_center_offsets')
++        if sp is not None or (output/'shared_phase_diagnostics.png').exists():
++            save_display(replace(record.plot_settings,view='Shared Phase'),'shared_phase_diagnostics')
++        if record.plot_settings.view in ('Dual-tail eye-opening overlay','Dual-tail line schematic'):
++            from .eye_opening_overlay import export_drawings
++            export_drawings(record,output)
+         (output/"rendering_summary.json").write_text(json.dumps(renderings,indent=2),encoding="utf-8")
+         summary_path=output/"summary.json"
+         summary=json.loads(summary_path.read_text(encoding="utf-8"))
++        summary['shared_phase']=dict(status=sp.status,center_eye_id=sp.center_eye_id,final_min_eye_id=sp.final_min_eye_id,initial_phase_ui=sp.initial_phase_ui,final_phase_ui=sp.final_phase_ui,iteration_count=sp.iteration_count) if sp else dict(status='not computed or stale')
++        summary['amplitude_metrics']=dict(status='computed_descriptive',shared_phase_ui=amplitude.metadata['shared_phase_ui'],task1_signature=amplitude.task1_signature,**{key:amplitude.metadata.get(key) for key in ('metric_source_signature','amplitude_quantity','vec_log_factor','vec_convention','vec_formula_version','vec_metadata_status','vec_metadata_reason')}) if amplitude else dict(status='not computed or stale')
++        summary['eye_timing']=dict(status=timing.status,center_spread_ui=timing.center_spread_ui,center_spread_seconds=timing.center_spread_seconds,center_spread_ps=timing.center_spread_ps,task1_signature=timing.task1_signature) if timing else dict(status='not computed or stale')
+         summary["eye_rendering"]=renderings
+-        summary["eye_height"]=dict(status=eh_status,settings=asdict(eh.settings) if eh else None,rows=list(eh.rows) if eh else [],display_projection=display_projection,EW="unavailable: outside milestone",BER_SER="unavailable: no conversion")
++        summary["eye_height"]=dict(status=eh_status,settings=asdict(eh.settings) if eh else None,rows=list(eh.rows) if eh else [],display_projection=display_projection,EW="separate eye_width group",BER_SER="unavailable: no conversion")
++        summary['eye_width']=dict(status='computed; see per-eye estimator/exclusion statuses' if ew else 'not computed or stale',settings=asdict(ew.settings) if ew else asdict(record.ew_settings) if record.ew_settings else None,rows=list(ew.rows) if ew else [],eh_dependency=ew.eh_dependency if ew else None)
++        (output/'eye_width_analysis.json').write_text(json.dumps(dict(summary['eye_width'],crossings=list(ew.crossings) if ew else [],event_status=list(ew.event_status) if ew else [],components=list(ew.components) if ew else [],validation=list(ew.validation) if ew else []),indent=2,allow_nan=False),encoding='utf-8')
+         (output/"eye_height_analysis.json").write_text(json.dumps(dict(status=eh_status,settings=asdict(eh.settings) if eh else None,rows=list(eh.rows) if eh else [],components=list(eh.components) if eh else [],populations=list(eh.populations) if eh else [],display_projection=display_projection),indent=2,allow_nan=False),encoding="utf-8")
+         summary_path.write_text(json.dumps(summary,indent=2),encoding="utf-8")
++    integrity_names=('waveform.npz','gui_config.json','gui_plot_settings.json','run_data_tables.json',
++        'eye_height_analysis.json','eye_width_analysis.json','shared_phase_analysis.json',
++        'eye_timing_analysis.json','amplitude_analysis.json')
++    integrity={}
++    for name in integrity_names:
++        path=output/name
++        if path.exists():
++            with path.open('rb') as stream:integrity[name]=hashlib.file_digest(stream,'sha256').hexdigest()
++    (output/'saved_run_integrity.json').write_text(json.dumps(dict(schema_version=1,sha256=integrity),indent=2),encoding='utf-8')
+     return output
+diff --git a/src/dual_tail_characterization/experiment_plotting.py b/src/dual_tail_characterization/experiment_plotting.py
+index d6a56c5..773394f 100644
+--- a/src/dual_tail_characterization/experiment_plotting.py
++++ b/src/dual_tail_characterization/experiment_plotting.py
+@@ -9,7 +9,7 @@ from .eyes import extract_eye
+ from .experiment_backend import phase_samples
+ 
+ PLOT_LOCK=threading.RLock()
+-VIEWS=("Waveform","1UI pattern","2UI eye","Level histogram","Lane histogram","Eye Height")
++VIEWS=("Waveform","1UI pattern","2UI eye","Level histogram","Lane histogram","Eye Height","Eye Width","Shared Phase","Eye Center Offsets","Dual-tail eye-opening overlay","Dual-tail line schematic")
+ 
+ 
+ @dataclass(frozen=True)
+@@ -26,14 +26,20 @@ class PlotSettings:
+     amplitude_bins: int=96
+     reference_lines: bool=True
+     eh_overlay: bool=False
++    ew_overlay: bool=False
++    ew_eye: int=0
+     selection: str="full"
+     level: int=0
+     lane_start: int=0
+     lane_end: int=3
+     sample_phase: float=.5
+     display_phase: float=0.
++    amplitude_min: float | None=None
++    amplitude_max: float | None=None
+ 
+     def __post_init__(self):
++        if (self.amplitude_min is None)!=(self.amplitude_max is None):raise ValueError('Supply both amplitude limits or leave both blank')
++        if self.amplitude_min is not None and (not np.isfinite(self.amplitude_min) or not np.isfinite(self.amplitude_max) or self.amplitude_min>=self.amplitude_max):raise ValueError('Amplitude limits must be finite and increasing')
+         if self.view not in VIEWS or self.style not in ("density","traces","combined") or self.color not in ("grayscale","color") or self.normalization not in ("linear","log"):
+             raise ValueError("invalid plot view, rendering style, colormap or normalization")
+         if self.eye_rendering not in ("Raw Counts","Smooth Eye"):
+@@ -49,7 +55,7 @@ class PlotSettings:
+                 raise ValueError(f"{key} must be a positive integer")
+         if self.amplitude_bins>2048:
+             raise ValueError("amplitude_bins must be <=2048")
+-        for key in ("level","lane_start","lane_end"):
++        for key in ("level","lane_start","lane_end","ew_eye"):
+             if not isinstance(getattr(self,key),int) or getattr(self,key)<0:
+                 raise ValueError(f"{key} must be a nonnegative integer")
+         if not np.isfinite(self.sample_phase) or not 0<=self.sample_phase<=1 or not np.isfinite(self.display_phase):
+@@ -107,6 +113,21 @@ def render_run(figure,record,settings=None):
+     arrays={}
+     with PLOT_LOCK:
+         figure.clear()
++        if settings.view in ('Dual-tail eye-opening overlay','Dual-tail line schematic'):
++            from .eye_opening_overlay import render_overlay
++            return render_overlay(figure,record,settings,schematic=settings.view=='Dual-tail line schematic')
++        if settings.view=='Eye Center Offsets':
++            from .shared_phase_plotting import plot_center_offsets
++            plot_center_offsets(figure,record)
++            return None
++        if settings.view=='Shared Phase':
++            from .shared_phase_plotting import plot_shared_phase
++            plot_shared_phase(figure,record)
++            return arrays
++        if settings.view=='Eye Width':
++            from .eye_width_plotting import plot_width
++            plot_width(figure,record,settings.ew_eye)
++            return arrays
+         # Reset the layout starting point so repeated redraws have identical
+         # final pixel geometry (and can reuse their display coverage cache).
+         figure.subplots_adjust(left=.125,right=.9,bottom=.11,top=.88,wspace=.2,hspace=.2)
+@@ -149,6 +170,7 @@ def render_run(figure,record,settings=None):
+             low,high=min(float(source.min()),min(c.levels)),max(float(source.max()),max(c.levels))
+             pad=.08*(high-low) or .1
+             limits=(low-pad,high+pad)
++            if settings.amplitude_min is not None:limits=(settings.amplitude_min,settings.amplitude_max)
+             cache=getattr(figure,"_eye_hist_cache",{})
+             source_id=id(w.final) if w is not None else id(data.arrays["segments"])
+             key=(id(data),source_id,length,settings.display_phase,settings.selection,settings.level,settings.lane_start,settings.lane_end,
+@@ -183,7 +205,8 @@ def render_run(figure,record,settings=None):
+                 refs=[.5] if length==1 else [.5,1.,1.5]
+                 for value in refs:
+                     ax.axvline(value-settings.display_phase,color="gray",lw=.6,linestyle="--")
+-                if record.snapshot.to_dict().get("lane_overrides"):
++                from .eye_timing import current_eye_timing
++                if record.snapshot.to_dict().get("lane_overrides") and not (length==2 and current_eye_timing(record)):
+                     from .lane_parameters import effective_parameters
+                     lookup={(r["start"],r["end"]):r for r in effective_parameters(record.snapshot)}
+                     if w is None:
+@@ -226,6 +249,12 @@ def render_run(figure,record,settings=None):
+         if settings.eh_overlay and settings.view in ("1UI pattern","2UI eye"):
+             from .eye_height_plotting import overlay_height
+             overlay_height(ax,record,settings)
++        if settings.ew_overlay and settings.view=='2UI eye':
++            from .eye_width_plotting import overlay_width
++            overlay_width(ax,record,settings)
++        if settings.view=='2UI eye':
++            from .shared_phase_plotting import overlay_shared_phase
++            overlay_shared_phase(ax,record,settings)
+         figure.tight_layout()
+         if smooth_pending is not None:
+             from .smooth_eye import smooth_coverage
+diff --git a/src/dual_tail_characterization/gui.py b/src/dual_tail_characterization/gui.py
+index 7e5b46f..776b473 100644
+--- a/src/dual_tail_characterization/gui.py
++++ b/src/dual_tail_characterization/gui.py
+@@ -25,6 +25,9 @@ GENERAL_FIELDS=(
+     ("channel_bandwidth_ghz","Channel bandwidth (GHz; blank = disabled)",""),
+     ("noise_std","Additional sample amplitude-noise σ","0"),("amplitude_unit","Amplitude unit","arbitrary units"),
+     ("output_root","Output root directory","runs/gui"),
++    ("amplitude_quantity","Physical quantity: electrical_voltage / linear_optical_power / unspecified","unspecified"),
++    ("common_impedance_reference","Common impedance reference (electrical voltage VEC)",""),
++    ("optical_calibration_provenance","Linear optical-power calibration provenance (including proportional voltage)",""),
+ )
+ 
+ 
+@@ -52,6 +55,9 @@ class PamApplication:
+         self.mode_var=tk.StringVar(value=MODE_NAMES["shared_endpoints"])
+         self.preset_var=tk.StringVar(value="Option 1 PAM4")
+         self.noise_model=tk.StringVar(value="trace_offset")
++        from .eh_stress import PRESETS
++        self.stress_var=tk.StringVar(value=next(iter(PRESETS)))
++        self.stress_description=tk.StringVar(value='Draft inputs and selected saved results are separate. Choose a stress preset, then Generate and Compute EH.')
+         self.probability_text=tk.StringVar()
+         self.input_status=tk.StringVar()
+         self.summary=tk.StringVar(value="Generate a run to inspect data. Configuration edits never modify completed runs.")
+@@ -114,6 +120,15 @@ class PamApplication:
+         mode.grid(row=0,column=1,columnspan=3,sticky="ew",padx=4)
+         mode.bind("<<ComboboxSelected>>",lambda event:self.load_snapshot(preset(self.mode_key(),len(self.edit_tables["levels"].rows))))
+         ttk.Button(controls,text="Edit Lane Parameters…",command=self.edit_lane_parameters).grid(row=4,column=0,columnspan=4,sticky="ew")
++        from .eh_stress import PRESETS
++        ttk.Label(controls,text='Stress Preset').grid(row=5,column=0,sticky='w')
++        ttk.Combobox(controls,textvariable=self.stress_var,values=tuple(PRESETS),state='readonly').grid(row=5,column=1,columnspan=2,sticky='ew')
++        ttk.Button(controls,text='Load draft',command=self.load_stress_preset).grid(row=5,column=3,sticky='ew')
++        self.generate_eh_button=ttk.Button(controls,text='Generate and Compute EH',command=lambda:self.generate(compute_eh=True))
++        self.generate_eh_button.grid(row=6,column=0,columnspan=4,sticky='ew',pady=3)
++        self.component_button=ttk.Button(controls,text='Level Components…',command=self.edit_level_components)
++        self.component_button.grid(row=7,column=0,columnspan=4,sticky='ew')
++        ttk.Label(controls,textvariable=self.stress_description,wraplength=520).grid(row=8,column=0,columnspan=4,sticky='ew')
+         self.generate_button=ttk.Button(controls,text="Generate",command=self.generate)
+         self.export_button=ttk.Button(controls,text="Export selected",command=self.export_selected)
+         self.remove_button=ttk.Button(controls,text="Remove run",command=self.remove_selected)
+@@ -151,6 +166,15 @@ class PamApplication:
+         from .eye_height_gui import EyeHeightPanel
+         self.eh_panel=EyeHeightPanel(self.notebook,self)
+         self.notebook.add(self.eh_panel,text="Eye Height")
++        from .eye_width_gui import EyeWidthPanel
++        self.ew_panel=EyeWidthPanel(self.notebook,self)
++        self.notebook.add(self.ew_panel,text='Eye Width')
++        from .shared_phase_gui import SharedPhasePanel
++        self.shared_phase_panel=SharedPhasePanel(self.notebook,self)
++        self.notebook.add(self.shared_phase_panel,text='Shared Phase')
++        from .amplitude_gui import AmplitudePanel
++        self.amplitude_panel=AmplitudePanel(self.notebook,self)
++        self.notebook.add(self.amplitude_panel,text='Amplitude Metrics')
+         self.config_section=tk.StringVar(value="General")
+         config_selector=ttk.Combobox(config_host,textvariable=self.config_section,state="readonly",
+             values=("General","Test Pattern","Level Properties","Lane Properties","Incoming proposals","Outgoing proposals","Context overrides","Prescribed contexts","Plot controls"))
+@@ -207,7 +231,7 @@ class PamApplication:
+         body=page.body
+         ttk.Label(body,text="Preset").grid(row=0,column=0,sticky="w",padx=5)
+         self.preset_box=ttk.Combobox(body,textvariable=self.preset_var,state="readonly",
+-            values=("NRZ / PAM2 alternating","NRZ / PAM2 shared endpoints","PAM2 editable independent lanes","Option 2 PAM2","Continuous PAM2","Original customized PAM4","Editable PAM4 lanes","Option 1 PAM4","Option 2 PAM4","Continuous PAM4","Option 1 PAM8"))
++            values=("NRZ / PAM2 alternating","NRZ / PAM2 shared endpoints","PAM2 editable independent lanes","Option 2 PAM2","Continuous PAM2","Original customized PAM4","Editable PAM4 lanes","Option 1 PAM4","Option 2 PAM4","Continuous PAM4","Option 1 PAM8","PAM4 separated eye centers"))
+         self.preset_box.grid(row=0,column=1,sticky="ew",padx=5)
+         self.preset_box.bind("<<ComboboxSelected>>",self.choose_preset)
+         tools=ttk.Frame(body)
+@@ -315,7 +339,7 @@ class PamApplication:
+         controls={key:var for key,var in self.plot_vars.items() if key not in ("style","density_edges")}
+         for row,(key,var) in enumerate(controls.items()):
+             ttk.Label(page.body,text=labels.get(key,key.replace('_',' ').title()),wraplength=230).grid(row=row,column=0,sticky="w",padx=5,pady=5)
+-            if key in ("reference_lines","eh_overlay"):
++            if key in ("reference_lines","eh_overlay","ew_overlay"):
+                 widget=ttk.Checkbutton(page.body,variable=var)
+             elif key in choices:
+                 widget=ttk.Combobox(page.body,textvariable=var,values=choices[key],state="readonly")
+@@ -331,7 +355,7 @@ class PamApplication:
+     def _menus(self):
+         menu=tk.Menu(self.root)
+         file_menu=tk.Menu(menu,tearoff=False)
+-        for label,command in (("Load configuration JSON…",self.load_json),("Save configuration JSON…",self.save_json),("Import active table CSV…",self.import_csv),("Export active table CSV…",self.export_csv),("Export selected run",self.export_selected)):
++        for label,command in (("Open saved run…",self.open_saved_run),("Load configuration JSON…",self.load_json),("Save configuration JSON…",self.save_json),("Import active table CSV…",self.import_csv),("Export active table CSV…",self.export_csv),("Export selected run",self.export_selected)):
+             file_menu.add_command(label=label,command=command)
+         file_menu.add_separator()
+         file_menu.add_command(label="Exit",command=self.close)
+@@ -357,9 +381,17 @@ class PamApplication:
+         self.loading=True
+         self.raw=snapshot.to_dict()
+         raw,c=self.raw,snapshot.config
++        if raw.get('level_components'):
++            from .endpoint_mixtures import component_summary
++            self.stress_description.set('DRAFT '+raw.get('stress_preset','custom mixtures')+': '+component_summary(snapshot)+' — Level Components are authoritative. Generate a new run after editing.')
++        else:self.stress_description.set('Draft inputs are separate from selected saved results. Load a Stress Preset or edit Level Properties, then generate a new run.')
+         self.mode_var.set(MODE_NAMES[snapshot.mode])
+         names=dict(independent_lanes="Editable PAM4 lanes",shared_endpoints="Option 1 PAM4",history_endpoints="Option 2 PAM4",continuous_filter="Continuous PAM4")
++        self.fields["amplitude_quantity"].set(raw.get("amplitude_quantity",raw.get("amplitude_calibration",{}).get("quantity","unspecified")))
++        self.fields["common_impedance_reference"].set(raw.get("common_impedance_reference",""))
++        self.fields["optical_calibration_provenance"].set(raw.get("amplitude_calibration",{}).get("provenance","") if raw.get("amplitude_calibration",{}).get("quantity")=="linear_optical_power" and raw.get("amplitude_calibration",{}).get("calibrated") else "")
+         self.preset_var.set("Original customized PAM4" if snapshot==benchmark_preset("independent_lanes",4) else names.get(snapshot.mode,raw["preset_name"]) if len(c.levels)==4 else raw["preset_name"])
++        if raw["preset_name"]=="PAM4 separated eye centers":self.preset_var.set(raw["preset_name"])
+         values=dict(level_count=len(c.levels),symbol_period_ps=c.symbol_period*1e12,samples_per_ui=c.samples_per_ui,n_symbols=c.n_symbols,seed=c.seed,
+             sequence="" if c.sequence is None else json.dumps(c.sequence),transition_10_90_ui=c.transition_10_90_ui,shared_kappa="" if c.shared_kappa is None else c.shared_kappa,
+             channel_bandwidth_ghz="" if c.channel_bandwidth_hz is None else c.channel_bandwidth_hz/1e9,noise_std=c.noise_std,amplitude_unit=c.amplitude_unit,
+@@ -394,6 +426,7 @@ class PamApplication:
+     def _set_capabilities(self):
+         mode=self.mode_key()
+         cap=capabilities(mode)
++        self.component_button.configure(state='normal' if mode=='shared_endpoints' else 'disabled')
+         for key,enabled in (("channel_bandwidth_ghz",cap["channel_edit"]),("noise_std",cap["additive_edit"]),
+             ("sequence",cap["explicit_edit"]),("shared_kappa",mode in ("shared_endpoints","history_endpoints")),("transition_10_90_ui",mode!="independent_lanes")):
+             self.entries[key].configure(state="normal" if enabled else "disabled")
+@@ -413,6 +446,7 @@ class PamApplication:
+             history_endpoints="Option 2: edit incoming/outgoing proposals and optional context overrides. Shared M=(incoming+outgoing)/2 endpoints are controlled history dependence, not an exact reconstruction of arbitrary independent lanes. Per-lane κ and exact midpoint shifts; no channel or additive sample noise.",
+             continuous_filter="Continuous logistic smoothing and optional causal low-pass channel. Endpoint-sigma/lane-proposal edits are unavailable. Channel ISI, additive sample noise and display phase are separate settings.")
+         self.support_note.set(notes[mode])
++        if self.raw.get('level_components'):self.support_note.set('Explicit endpoint mixtures are active: use Level Components for amplitude means/sigmas. Level Properties and lane endpoints show nominal references, not a single-Gaussian replacement. '+notes[mode])
+ 
+     def edit_lane_parameters(self):
+         try:
+@@ -424,10 +458,35 @@ class PamApplication:
+         except Exception as exc:
+             messagebox.showerror("Lane parameters",str(exc),parent=self.root)
+ 
++    def load_stress_preset(self):
++        from .eh_stress import stress_preset,PRESETS
++        name=self.stress_var.get();snapshot=stress_preset(name)
++        self.load_snapshot(snapshot)
++        self.plot_vars['view'].set('2UI eye');self.plot_vars['display_phase'].set('0')
++        self.plot_vars['time_bins_per_ui'].set('16');self.plot_vars['amplitude_min'].set('-1.5');self.plot_vars['amplitude_max'].set('5.0')
++        self.stress_description.set('DRAFT: '+name+' — '+PRESETS[name]+' Generate a new run to apply; saved results are unchanged.')
++
++    def edit_level_components(self):
++        try:
++            snapshot=self.gather_snapshot()
++            if snapshot.mode!='shared_endpoints':raise ValueError('Level Components require shared symbol endpoints')
++            from .level_component_editor import LevelComponentEditor
++            LevelComponentEditor(self.root,snapshot,self.load_snapshot)
++        except ValueError as exc:messagebox.showerror('Level Components',str(exc),parent=self.root)
++
+     def gather_snapshot(self):
+         raw=copy.deepcopy(self.raw)
+         raw["mode"]=self.mode_key()
+         raw["output_root"]=self.fields["output_root"].get().strip()
++        quantity=self.fields["amplitude_quantity"].get().strip()
++        if quantity and quantity!="unspecified":raw["amplitude_quantity"]=quantity
++        else:raw.pop("amplitude_quantity",None)
++        impedance=self.fields["common_impedance_reference"].get().strip()
++        if impedance:raw["common_impedance_reference"]=impedance
++        else:raw.pop("common_impedance_reference",None)
++        optical=self.fields["optical_calibration_provenance"].get().strip()
++        if optical:raw["amplitude_calibration"]=dict(quantity="linear_optical_power",calibrated=True,provenance=optical)
++        elif raw.get("amplitude_calibration",{}).get("quantity")=="linear_optical_power":raw.pop("amplitude_calibration")
+         n=number(self.fields["level_count"].get(),"PAM level count",True)
+         raw["levels"]=copy.deepcopy(self.edit_tables["levels"].rows)
+         if n!=len(raw["levels"]):
+@@ -536,6 +595,9 @@ class PamApplication:
+         editable=set(row)-({"level_id"} if key=="levels" else {"start","end"} if key in ("lanes","incoming","outgoing") else set())
+         cap=capabilities(self.mode_key())
+         if key=="levels":
++            if self.raw.get('level_components'):
++                editable.discard('mean');editable.discard('sigma')
++                self.log('Component distributions are active: edit amplitude means/sigmas in Level Components; level-table means remain nominal references.')
+             if not cap["endpoint_sigma_edit"]:
+                 editable.discard("sigma")
+             if not cap["probability_edit"]:
+@@ -552,7 +614,8 @@ class PamApplication:
+             self.edit_tables[key].rows[index]=result
+             self.edit_tables[key].redraw()
+             self._inputs_changed()
+-        RecordDialog(self.root,f"Edit {key} row {index+1}",row,editable,validate,apply)
++        title='Edit probabilities — amplitude fields use Level Components' if key=='levels' and self.raw.get('level_components') else f'Edit {key} row {index+1}'
++        RecordDialog(self.root,title,row,editable,validate,apply)
+ 
+     def add_row(self,key):
+         if key=="levels":
+@@ -605,6 +668,9 @@ class PamApplication:
+ 
+     def choose_preset(self,event=None):
+         name=self.preset_var.get()
++        if name=='PAM4 separated eye centers':
++            from .experiment_config import separated_centers_preset
++            self.load_snapshot(separated_centers_preset());self.preset_var.set(name);return
+         if name in self.custom_presets:
+             self.load_snapshot(self.custom_presets[name])
+             self.preset_var.set(name)
+@@ -662,6 +728,9 @@ class PamApplication:
+ 
+     def import_csv(self):
+         key=self._active_table_key()
++        if key=='levels' and self.raw.get('level_components'):
++            messagebox.showinfo('Explicit components active','Use Level Components to edit amplitude distributions. A scalar level CSV cannot represent the active mixtures.',parent=self.root)
++            return
+         if key is None or not self._row_editable(key):
+             messagebox.showinfo("Read-only table","Select an editable configuration table. Derived lanes cannot be imported as contradictory endpoints.",parent=self.root)
+             return
+@@ -700,20 +769,31 @@ class PamApplication:
+ 
+     def plot_settings(self):
+         raw={key:var.get() for key,var in self.plot_vars.items()}
+-        for key in ("max_traces","time_bins_per_ui","amplitude_bins","level","lane_start","lane_end","supersampling"):
++        for key in ("max_traces","time_bins_per_ui","amplitude_bins","level","lane_start","lane_end","supersampling","ew_eye"):
+             raw[key]=number(raw[key],key,True)
+         for key in ("sample_phase","display_phase"):
+             raw[key]=number(raw[key],key)
++        for key in ('amplitude_min','amplitude_max'):
++            raw[key]=None if str(raw[key]).lower() in ('','none') else number(raw[key],key)
+         return PlotSettings(**raw)
+ 
+-    def generate(self):
++    def generate(self,compute_eh=False):
+         try:
+             snapshot=self.gather_snapshot()
+             settings=self.plot_settings()
+             if settings.time_bins_per_ui>snapshot.config.samples_per_ui:
+                 raise ValueError("Time bins per UI must not exceed samples per UI")
+-            record=self.controller.start(snapshot,settings,snapshot.to_dict()["output_root"])
++            if compute_eh:
++                from .eh_stress import stress_settings
++                eh_settings=stress_settings(snapshot) if snapshot.mode=='shared_endpoints' else self.eh_panel.settings()
++                if snapshot.mode=='independent_lanes' and eh_settings.conditioning=='symbol':raise ValueError('Independent lanes require explicit phase and start/end conditioning in the Eye Height tab')
++            else:eh_settings=None
++            record=self.controller.start(snapshot,settings,snapshot.to_dict()["output_root"],eh_settings=eh_settings)
+             self.eh_panel.load(record)
++            self.ew_panel.load(record)
++            self.shared_phase_panel.load(record)
++            self.amplitude_panel.refresh()
++            self.figure.clear();ax=self.figure.add_subplot(111);ax.text(.5,.5,f'New run {record.run_id[:8]} generating…\nPrevious results do not apply to this run.',ha='center',transform=ax.transAxes);self.canvas.draw_idle()
+             self.history.insert("","end",iid=record.run_id,text=record.run_id[:8],values=(snapshot.mode,"running",record.created_at[11:19]))
+             self.history.selection_set(record.run_id)
+             self._update_busy()
+@@ -724,6 +804,8 @@ class PamApplication:
+     def export_selected(self):
+         try:
+             if self.eh_panel.dirty:self.eh_panel.apply()
++            if self.ew_panel.dirty:self.ew_panel.apply()
++            if self.shared_phase_panel.dirty:self.shared_phase_panel.apply()
+             self.controller.export_selected()
+             self._update_busy()
+             self.log("Exporting the selected run's stored configuration, data and plot settings.")
+@@ -746,6 +828,19 @@ class PamApplication:
+             self._show_validation()
+             self._update_summary()
+ 
++    def open_saved_run(self):
++        directory=filedialog.askdirectory(parent=self.root,title='Open exported run directory')
++        if not directory:return
++        try:
++            record=self.controller.open_saved(directory)
++            self.load_snapshot(record.snapshot)
++            self.history.insert('', 'end',iid=record.run_id,text=record.run_id[:8],values=(record.snapshot.mode,'restored',record.created_at[11:19]))
++            self.history.selection_set(record.run_id)
++            self._select_history()
++            self.log('Restored saved waveform and cached analyses; no regeneration. New exports use '+record.output_directory)
++        except (ValueError,RuntimeError,OSError,KeyError,TypeError) as exc:
++            messagebox.showerror('Cannot open saved run',str(exc),parent=self.root)
++
+     def load_run_inputs(self):
+         record=self.controller.records.get(self.controller.selected_id)
+         if record:
+@@ -758,6 +853,9 @@ class PamApplication:
+         self.controller.selected_id=selection[0]
+         record=self.controller.records[selection[0]]
+         self.eh_panel.load(record)
++        self.ew_panel.load(record)
++        self.shared_phase_panel.load(record)
++        self.amplitude_panel.refresh()
+         for key,value in asdict(record.plot_settings).items():
+             self.plot_vars[key].set(value)
+         self._show_validation()
+@@ -813,6 +911,9 @@ class PamApplication:
+             render_run(self.figure,record,settings)
+             self.controller.set_plot(record.run_id,settings)
+             self.eh_panel.refresh()
++            self.ew_panel.refresh()
++            self.shared_phase_panel.refresh()
++            self.amplitude_panel.refresh()
+             self.canvas.draw_idle()
+         except ValueError as exc:
+             self.log(f"Plot settings invalid: {exc}")
+@@ -821,15 +922,15 @@ class PamApplication:
+     def _update_summary(self):
+         record=self.controller.records.get(self.controller.selected_id)
+         if record:
+-            stale="INPUTS DIFFER — selected stored result remains valid" if self.controller.is_stale(record) else "Inputs match selected snapshot"
+-            self.summary.set(f"{record.snapshot.mode} · {record.status} · {stale}\n{record.data.summary if record.data else record.error or 'Worker in progress'}\nOutput: {record.output_directory}")
++            stale="DRAFT INPUTS DIFFER — Generate a new run; selected saved results are unchanged" if self.controller.is_stale(record) else "Draft inputs match selected saved snapshot"
++            self.summary.set(f"Selected saved run {record.run_id[:8]} · {record.snapshot.to_dict().get('stress_preset',record.snapshot.mode)} · {record.status} · {stale}\n{record.data.summary if record.data else record.error or 'Worker in progress'}\nOutput: {record.output_directory}")
+ 
+     def _update_busy(self):
+         busy=self.controller.busy
+         if busy==self.last_busy:
+             return
+         self.last_busy=busy
+-        for button in (self.generate_button,self.export_button,self.remove_button):
++        for button in (self.generate_button,self.generate_eh_button,self.export_button,self.remove_button):
+             button.state(["disabled"] if busy else ["!disabled"])
+         if busy:
+             self.busy_text.set("Worker busy; numerical/export actions are serialized")
+@@ -853,20 +954,31 @@ class PamApplication:
+                 run_id,_,kind,payload=event
+                 if kind=="log":
+                     self.log(str(payload))
+-                elif kind in ("generated","failed","exported","export_failed","eye_height","eye_height_failed"):
++                elif kind in ("generated","failed","exported","export_failed","eye_height","eye_height_failed","eye_width","eye_width_failed","shared_phase","shared_phase_failed","eye_timing","eye_timing_failed","amplitude","amplitude_failed"):
+                     record=self.controller.records[run_id]
+                     if kind=="eye_height" and self.controller.selected_id==run_id and self.eh_panel.dirty:
+-                        record=replace(record,eh_result=None)
++                        record=replace(record,eh_result=None,ew_result=None)
+                         self.controller.records[run_id]=record
++                    if kind=='eye_width' and self.controller.selected_id==run_id and self.ew_panel.dirty:
++                        record=replace(record,ew_result=None);self.controller.records[run_id]=record
++                    if kind=='shared_phase' and self.controller.selected_id==run_id and self.shared_phase_panel.dirty:
++                        record=replace(record,shared_phase_result=None,eye_timing_result=None,amplitude_result=None);self.controller.records[run_id]=record
+                     self.history.item(run_id,values=(record.snapshot.mode,record.status,record.created_at[11:19]))
+-                    detail=f"{len(payload.rows)} per-eye estimate rows; waveform unchanged" if kind=="eye_height" else payload if kind!='generated' else record.data.summary
++                    detail=f"{len(payload.rows)} per-eye estimate rows; waveform unchanged" if kind in ("eye_height","eye_width") else payload if kind!='generated' else record.data.summary
++                    if kind=='amplitude':detail=f"{len(payload.eyes)} empirical eye rows; saved waveform and Tasks 1/2 unchanged"
++                    if kind=='shared_phase':detail=f"{payload.status}; center {payload.center_eye_id}; {payload.iteration_count} updates; saved waveform unchanged"
+                     self.log(f"{run_id[:8]} {kind}: {detail}")
+                     if self.controller.selected_id==run_id:
+                         self.eh_panel.refresh()
++                        self.ew_panel.refresh()
++                        self.shared_phase_panel.refresh()
++                        self.amplitude_panel.refresh()
+                         self._show_validation()
+                         self._update_summary()
+-                        if kind in ("generated","eye_height"):
++                        if kind in ("generated","eye_height","eye_width","shared_phase","eye_timing","amplitude"):
+                             self.replot()
++                        if kind in ('failed','eye_height_failed','eye_width_failed','shared_phase_failed','eye_timing_failed','amplitude_failed'):
++                            self.figure.clear();ax=self.figure.add_subplot(111);ax.text(.5,.5,f'Run {run_id[:8]} {kind}\n{payload}',ha='center',va='center',wrap=True,transform=ax.transAxes);self.canvas.draw_idle()
+         except queue.Empty:
+             pass
+         self._update_busy()
+diff --git a/src/dual_tail_characterization/lane_editor.py b/src/dual_tail_characterization/lane_editor.py
+index 6b01937..03d2fb4 100644
+--- a/src/dual_tail_characterization/lane_editor.py
++++ b/src/dual_tail_characterization/lane_editor.py
+@@ -25,6 +25,8 @@ class LaneEditor(tk.Toplevel):
+         header=ttk.Frame(self);header.grid(row=0,column=0,sticky="ew")
+         description=("Endpoint means, sigmas and weights are editable." if snapshot.mode=="independent_lanes" else
+             "Endpoint means/sigmas are read-only here: use Level Properties or history rule editors.")
++        if snapshot.to_dict().get('level_components'):
++            description='Explicit mixtures are active. Endpoint columns are nominal references. Close this popup and use Level Components to edit amplitude distributions.'
+         self.mode_note=ttk.Label(header,text=f"Mode: {snapshot.mode}. {description}\nMore columns are to the RIGHT of kappa. Use the horizontal scrollbar, field selector, or Edit row fields.",wraplength=1000)
+         self.mode_note.pack(anchor="w")
+         shortcuts=ttk.Frame(header);shortcuts.pack(fill="x",pady=4)
+@@ -35,7 +37,7 @@ class LaneEditor(tk.Toplevel):
+             values=[k for k in FIELDS if self.editable(k)],width=22)
+         self.field_selector.pack(side="left",padx=3)
+         if snapshot.mode!="independent_lanes":
+-            ttk.Button(shortcuts,text="Edit shared means/sigmas…",command=self.edit_shared_levels).pack(side="left",padx=3)
++            ttk.Button(shortcuts,text="Edit shared means/sigmas…",command=self.edit_shared_levels,state='disabled' if snapshot.to_dict().get('level_components') else 'normal').pack(side="left",padx=3)
+             ttk.Button(shortcuts,text="Create editable lane copy…",command=self.create_independent_copy).pack(side="left",padx=3)
+         ttk.Button(shortcuts,text="Edit field",command=self.edit_chosen_field).pack(side="left",padx=3)
+         frame=ttk.Frame(self);frame.grid(row=1,column=0,sticky="nsew");frame.columnconfigure(0,weight=1);frame.rowconfigure(0,weight=1)
+diff --git a/src/dual_tail_characterization/lane_parameters.py b/src/dual_tail_characterization/lane_parameters.py
+index d2dcfd8..afac5df 100644
+--- a/src/dual_tail_characterization/lane_parameters.py
++++ b/src/dual_tail_characterization/lane_parameters.py
+@@ -108,6 +108,8 @@ class LaneDraft:
+ def update_shared_levels(snapshot, updates):
+     """Edit global level endpoints while retaining per-lane connectors and reuse."""
+     from .experiment_config import ExperimentConfig, number
++    if snapshot.to_dict().get('level_components'):
++        raise ValueError('Explicit level components are active: edit means/sigmas in Level Components, not nominal lane references')
+     if snapshot.mode not in ("shared_endpoints","history_endpoints"):
+         raise ValueError("Shared level editing requires a shared endpoint mode")
+     raw=snapshot.to_dict();overrides=raw.pop("lane_overrides",None)
+@@ -131,6 +133,8 @@ def update_shared_levels(snapshot, updates):
+ def independent_copy(snapshot):
+     """Explicit copy into finite independent lanes; never join these as a waveform."""
+     from .experiment_config import ExperimentConfig
++    if snapshot.to_dict().get('level_components'):
++        raise ValueError('A level mixture cannot be represented by a single-sigma independent-lane copy; load an ordinary independent-lane preset explicitly')
+     rows=effective_parameters(snapshot);raw=snapshot.to_dict()
+     n=len(raw["levels"])
+     for row in rows:row["weight"]=1/(n*n)
+diff --git a/src/dual_tail_characterization/run_controller.py b/src/dual_tail_characterization/run_controller.py
+index edd51e9..3a80779 100644
+--- a/src/dual_tail_characterization/run_controller.py
++++ b/src/dual_tail_characterization/run_controller.py
+@@ -24,6 +24,14 @@ class RunRecord:
+     completed_at: str | None = None
+     data: object = None
+     error: str | None = None
++    eh_settings: object = None
++    eh_result: object = None
++    ew_settings: object = None
++    ew_result: object = None
++    shared_phase_settings: object = None
++    shared_phase_result: object = None
++    eye_timing_result: object = None
++    amplitude_result: object = None
+ 
+ 
+ class RunController:
+@@ -38,18 +46,27 @@ class RunController:
+         self.active_operation=None
+         self.current_snapshot_json=None
+ 
++    def open_saved(self,directory,*,output_directory=None):
++        if self.busy or self.closed:raise RuntimeError('Wait for the current worker before opening a run')
++        from .run_io import load_saved_run
++        record=load_saved_run(directory,output_directory=output_directory)
++        if record.run_id in self.records:raise ValueError('This run ID is already open; remove it before reopening')
++        self.records[record.run_id]=record;self.selected_id=record.run_id
++        self.mark_inputs(record.snapshot)
++        return record
++
+     def mark_inputs(self,snapshot):
+         self.current_snapshot_json=snapshot.snapshot_json if snapshot is not None else None
+ 
+     def is_stale(self,record):
+         return self.current_snapshot_json!=record.snapshot.snapshot_json
+ 
+-    def start(self,snapshot,plot_settings,output_root):
++    def start(self,snapshot,plot_settings,output_root,eh_settings=None):
+         if self.busy or self.closed:
+             raise RuntimeError("A worker is already active or the application is closed")
+         run_id=uuid.uuid4().hex
+         output=str(Path(output_root)/f"run_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{run_id[:8]}")
+-        record=RunRecord(run_id,uuid.uuid4().hex,snapshot,plot_settings,output,"running",now())
++        record=RunRecord(run_id,uuid.uuid4().hex,snapshot,plot_settings,output,"running",now(),eh_settings=eh_settings)
+         self.records[run_id]=record
+         self.selected_id=run_id
+         self.mark_inputs(snapshot)
+@@ -60,6 +77,11 @@ class RunController:
+             try:
+                 result=generate_experiment(snapshot,lambda message:self.events.put((run_id,record.token,"log",message)))
+                 self.events.put((run_id,record.token,"generated",result))
++                if eh_settings is not None:
++                    from .eye_height import analyze_run
++                    self.events.put((run_id,record.token,'log','Computing prescribed / empirical / fitted EH for the new run'))
++                    try:self.events.put((run_id,record.token,'eye_height',analyze_run(replace(record,data=result),eh_settings)))
++                    except Exception as exc:self.events.put((run_id,record.token,'eye_height_failed',f'{type(exc).__name__}: {exc}'))
+             except Exception as exc:
+                 self.events.put((run_id,record.token,"failed",f"{type(exc).__name__}: {exc}"))
+             finally:
+@@ -87,6 +109,105 @@ class RunController:
+                 self.events.put((record.run_id,record.token,"idle",None))
+         self.executor.submit(worker)
+ 
++    def set_eh_settings(self,run_id,settings):
++        if self.busy:raise RuntimeError("Wait for the active numerical/export operation")
++        record=self.records[run_id]
++        if record.eh_settings!=settings:
++            self.records[run_id]=replace(record,eh_settings=settings,eh_result=None,ew_result=None)
++
++    def set_ew_settings(self,run_id,settings):
++        if self.busy:raise RuntimeError('Wait for the active numerical/export operation')
++        record=self.records[run_id]
++        if record.ew_settings!=settings:self.records[run_id]=replace(record,ew_settings=settings,ew_result=None)
++
++    def analyze_width_selected(self,settings):
++        if self.busy or self.closed:raise RuntimeError('A worker is active or the application is closed')
++        record=self.records.get(self.selected_id)
++        if record is None or record.data is None:raise ValueError('Select a completed saved run first')
++        self.set_ew_settings(record.run_id,settings);record=self.records[record.run_id]
++        self.busy=True;self.active_job=(record.run_id,record.token);self.active_operation='eye_width'
++        def worker():
++            try:
++                from .eye_width import analyze_width
++                result=analyze_width(record,settings,lambda message:self.events.put((record.run_id,record.token,'log',message)))
++                self.events.put((record.run_id,record.token,'eye_width',result))
++            except Exception as exc:self.events.put((record.run_id,record.token,'eye_width_failed',f'{type(exc).__name__}: {exc}'))
++            finally:self.events.put((record.run_id,record.token,'idle',None))
++        self.executor.submit(worker)
++
++    def set_shared_phase_settings(self,run_id,settings):
++        if self.busy:raise RuntimeError('Wait for the active numerical/export operation')
++        record=self.records[run_id]
++        if record.shared_phase_settings!=settings:self.records[run_id]=replace(record,shared_phase_settings=settings,shared_phase_result=None,eye_timing_result=None,amplitude_result=None)
++
++    def refine_shared_phase_selected(self,settings):
++        if self.busy or self.closed:raise RuntimeError('A worker is active or the application is closed')
++        record=self.records.get(self.selected_id)
++        if record is None or record.data is None:raise ValueError('Select a completed saved run first')
++        if record.data.waveform is None:raise ValueError('Shared phase needs a saved continuous waveform; independent lanes have no shared clock')
++        self.set_shared_phase_settings(record.run_id,settings);record=self.records[record.run_id]
++        self.busy=True;self.active_job=(record.run_id,record.token);self.active_operation='shared_phase'
++        def worker():
++            try:
++                from .shared_phase import refine_shared_phase
++                result=refine_shared_phase(record,settings,lambda message:self.events.put((record.run_id,record.token,'log',message)))
++                self.events.put((record.run_id,record.token,'shared_phase',result))
++            except Exception as exc:self.events.put((record.run_id,record.token,'shared_phase_failed',f'{type(exc).__name__}: {exc}'))
++            finally:self.events.put((record.run_id,record.token,'idle',None))
++        self.executor.submit(worker)
++
++    def compute_eye_timing_selected(self):
++        if self.busy or self.closed:raise RuntimeError('A worker is active or application closed')
++        record=self.records.get(self.selected_id)
++        if record is None or record.data is None:raise ValueError('Select a saved run first')
++        from .shared_phase_plotting import current_shared_phase
++        sp=current_shared_phase(record)
++        if sp is None or sp.status!='converged':raise ValueError('Refine shared phase to convergence first')
++        self.records[record.run_id]=replace(record,eye_timing_result=None)
++        self.busy=True;self.active_job=(record.run_id,record.token);self.active_operation='eye_timing'
++        def worker():
++            try:
++                from .eye_timing import compute_eye_timing
++                result=compute_eye_timing(record,lambda m:self.events.put((record.run_id,record.token,'log',m)))
++                self.events.put((record.run_id,record.token,'eye_timing',result))
++            except Exception as exc:self.events.put((record.run_id,record.token,'eye_timing_failed',f'{type(exc).__name__}: {exc}'))
++            finally:self.events.put((record.run_id,record.token,'idle',None))
++        self.executor.submit(worker)
++
++    def compute_amplitude_selected(self):
++        if self.busy or self.closed:raise RuntimeError('A worker is active or application closed')
++        record=self.records.get(self.selected_id)
++        if record is None or record.data is None:raise ValueError('Select a saved run first')
++        from .shared_phase_plotting import current_shared_phase
++        sp=current_shared_phase(record)
++        if sp is None or sp.status!='converged':raise ValueError('Refine shared phase to convergence first')
++        self.records[record.run_id]=replace(record,amplitude_result=None)
++        self.busy=True;self.active_job=(record.run_id,record.token);self.active_operation='amplitude'
++        def worker():
++            try:
++                from .amplitude_metrics import compute_amplitude_metrics
++                result=compute_amplitude_metrics(record,lambda m:self.events.put((record.run_id,record.token,'log',m)))
++                self.events.put((record.run_id,record.token,'amplitude',result))
++            except Exception as exc:self.events.put((record.run_id,record.token,'amplitude_failed',f'{type(exc).__name__}: {exc}'))
++            finally:self.events.put((record.run_id,record.token,'idle',None))
++        self.executor.submit(worker)
++
++    def analyze_selected(self,settings):
++        if self.busy or self.closed:raise RuntimeError("A worker is already active or the application is closed")
++        record=self.records.get(self.selected_id)
++        if record is None or record.data is None:raise ValueError("Select a completed run first")
++        self.set_eh_settings(record.run_id,settings)
++        record=self.records[record.run_id]
++        self.busy=True;self.active_job=(record.run_id,record.token);self.active_operation="eye_height"
++        def worker():
++            try:
++                from .eye_height import analyze_run
++                self.events.put((record.run_id,record.token,"eye_height",analyze_run(record,settings)))
++            except Exception as exc:
++                self.events.put((record.run_id,record.token,"eye_height_failed",f"{type(exc).__name__}: {exc}"))
++            finally:self.events.put((record.run_id,record.token,"idle",None))
++        self.executor.submit(worker)
++
+     def accept(self,event):
+         run_id,token,kind,payload=event
+         if self.closed:
+@@ -106,6 +227,26 @@ class RunController:
+             self.records[run_id]=replace(record,status="exported",error=None)
+         elif kind=="export_failed":
+             self.records[run_id]=replace(record,error=payload)
++        elif kind=="eye_height":
++            self.records[run_id]=replace(record,eh_result=payload,eh_settings=payload.settings,ew_result=None,error=None)
++        elif kind=='shared_phase':
++            if payload.settings==record.shared_phase_settings:self.records[run_id]=replace(record,shared_phase_result=payload,eye_timing_result=None,amplitude_result=None,error=None)
++        elif kind=='shared_phase_failed':self.records[run_id]=replace(record,shared_phase_result=None,eye_timing_result=None,amplitude_result=None,error=payload)
++        elif kind=='eye_timing':
++            from .eye_timing import phase_signature
++            if payload.task1_signature==phase_signature(record.shared_phase_result):self.records[run_id]=replace(record,eye_timing_result=payload,error=None)
++        elif kind=='amplitude':
++            from .eye_timing import phase_signature
++            if payload.task1_signature==phase_signature(record.shared_phase_result):self.records[run_id]=replace(record,amplitude_result=payload,error=None)
++        elif kind=='amplitude_failed':self.records[run_id]=replace(record,amplitude_result=None,error=payload)
++        elif kind=='eye_timing_failed':self.records[run_id]=replace(record,eye_timing_result=None,error=payload)
++        elif kind=="eye_height_failed":
++            self.records[run_id]=replace(record,eh_result=None,ew_result=None,error=payload)
++        elif kind=='eye_width':
++            from .eye_width import eh_signature
++            if payload.eh_dependency==eh_signature(record.eh_result):self.records[run_id]=replace(record,ew_result=payload,ew_settings=payload.settings,error=None)
++            else:self.records[run_id]=replace(record,ew_result=None,error='EW stale: EH dependency changed during calculation')
++        elif kind=='eye_width_failed':self.records[run_id]=replace(record,ew_result=None,error=payload)
+         return True
+ 
+     def set_plot(self,run_id,settings):
+diff --git a/src/dual_tail_characterization/shared_endpoints.py b/src/dual_tail_characterization/shared_endpoints.py
+index ec647a4..b09ef4b 100644
+--- a/src/dual_tail_characterization/shared_endpoints.py
++++ b/src/dual_tail_characterization/shared_endpoints.py
+@@ -64,7 +64,7 @@ def generate_shared_endpoints(c):
+     return assemble_shared_waveform(c, symbols, endpoints, z)
+ 
+ 
+-def assemble_shared_waveform(c, symbols, endpoints, z, metadata_extra=None, lane_parameters=None):
++def assemble_shared_waveform(c, symbols, endpoints, z, metadata_extra=None, lane_parameters=None, transition_warp=None):
+     """Common connector for already realized endpoints; never redraw amplitudes."""
+     from .waveform import Waveform
+     s = c.samples_per_ui
+@@ -77,7 +77,27 @@ def assemble_shared_waveform(c, symbols, endpoints, z, metadata_extra=None, lane
+         lookup={(r["start"],r["end"]):r for r in lane_parameters}
+         weight=np.array([connector(np.arange(s)/s,lookup[int(a),int(b)]["kappa"],.5+lookup[int(a),int(b)]["phase_shift"]) for a,b in zip(symbols[:-1],symbols[1:])])
+     # Equivalent interpolation form keeps identical endpoints exactly constant.
+-    segments = (endpoints[:-1, None] + weight * (endpoints[1:] - endpoints[:-1])[:, None]).ravel()
++    if transition_warp is None:
++        segments = (endpoints[:-1, None] + weight * (endpoints[1:] - endpoints[:-1])[:, None]).ravel()
++    else:
++        # Experimental per-physical-segment time warp, evaluated continuously at
++        # the generator grid. No saved waveform interpolation is used here.
++        from .lane_connector import connector
++        source,target=map(lambda a:np.asarray(a,dtype=float),transition_warp)
++        if source.shape!=(len(symbols)-1,) or target.shape!=source.shape or not np.all(np.isfinite(source)) or not np.all(np.isfinite(target)) or np.any((source<=0)|(source>=1)|(target<=0)|(target>=1)):
++            raise ValueError('transition warp needs one interior source/target phase per physical segment')
++        segments=np.empty((len(symbols)-1,s))
++        lookup={(r['start'],r['end']):r for r in lane_parameters or []}
++        grid=np.arange(s)/s
++        for a,b in sorted(set(zip(map(int,symbols[:-1]),map(int,symbols[1:])))):
++            indices=np.flatnonzero((symbols[:-1]==a)&(symbols[1:]==b))
++            lane=lookup.get((a,b),dict(kappa=kappa,phase_shift=0.))
++            for first in range(0,len(indices),1024):
++                ids=indices[first:first+1024];u0=source[ids,None];u1=target[ids,None]
++                phase=np.where(grid<=u1,grid*u0/u1,u0+(grid-u1)*(1-u0)/(1-u1))
++                weights=connector(phase,lane['kappa'],.5+lane['phase_shift'])
++                segments[ids]=endpoints[ids,None]+weights*(endpoints[ids+1]-endpoints[ids])[:,None]
++        segments=segments.ravel()
+     # Each center occurs exactly once; only the very last endpoint is appended.
+     final = np.concatenate((segments, endpoints[-1:]))
+     time = (.5 + np.arange(len(final)) / s) * c.symbol_period
+diff --git a/src/dual_tail_characterization/waveform.py b/src/dual_tail_characterization/waveform.py
+index 2c08cd7..4e02377 100644
+--- a/src/dual_tail_characterization/waveform.py
++++ b/src/dual_tail_characterization/waveform.py
+@@ -24,7 +24,7 @@ class Waveform:
+     endpoint_standard_normals: np.ndarray | None = None
+ 
+ 
+-def generate_waveform(config: Config) -> Waveform:
++def generate_waveform(config: Config, *, guard_provider=None) -> Waveform:
+     if config.waveform_mode == "shared_endpoints":
+         from .shared_endpoints import generate_shared_endpoints
+         return generate_shared_endpoints(config)
+@@ -41,7 +41,11 @@ def generate_waveform(config: Config) -> Waveform:
+     settling = int(np.ceil(-np.log(c.tail_tolerance) * channel_tau / dt))
+     guards = int(np.ceil((half + settling) / s)) + 2
+     symbols_rng, noise_rng = [np.random.default_rng(seed) for seed in np.random.SeedSequence(c.seed).spawn(2)]
+-    if c.symbol_mode == "random":
++    if guard_provider is not None:
++        before,after=guard_provider(guards)
++        if len(before)!=guards or len(after)!=guards:raise ValueError("Pattern guard provider returned incorrect lengths")
++        all_symbols=np.concatenate((before,np.asarray(c.sequence,dtype=int),after))
++    elif c.symbol_mode == "random":
+         all_symbols = symbols_rng.choice(len(c.levels), c.n_symbols + 2 * guards, p=c.probabilities)
+     else:
+         all_symbols = np.pad(np.asarray(c.sequence, dtype=int), guards, mode="edge")
+@@ -64,6 +68,7 @@ def generate_waveform(config: Config) -> Waveform:
+                     alignment="centered logistic kernel; ideal jumps on integer UI samples; causal channel delay retained",
+                     channel_tau_seconds=channel_tau, channel_settling_samples=settling,
+                     rng="SeedSequence(seed).spawn(2): symbols, noise", model="offline logistic smoothing + optional causal first-order low-pass")
++    if guard_provider is not None:metadata["guard_policy"]="actual pattern neighbors supplied by pattern backend"
+     return Waveform(c, time, full_ideal[start:stop].copy(), noiseless, final, indices,
+                     levels[indices], np.arange(c.n_symbols + 1) * c.symbol_period,
+                     (0., c.n_symbols * c.symbol_period), metadata, all_symbols,

@@ -1,0 +1,32 @@
+{
+  "executable": "C:\\dev\\codex\\dual_tail_characterization\\.venv\\Scripts\\python.exe",
+  "cwd": "C:\\dev\\codex\\dual_tail_characterization",
+  "argv": [
+    "C:\\dev\\codex\\dual_tail_characterization\\.venv\\Lib\\site-packages\\pytest\\__main__.py",
+    "-q",
+    "-o",
+    "addopts=",
+    "--basetemp=migration/2026-11-28/pytest_tmp",
+    "--junitxml=migration/2026-11-28/pytest.xml"
+  ],
+  "blocked": [],
+  "operations": {
+    "os.listdir": 141,
+    "open": 3946,
+    "os.scandir": 37
+  },
+  "sys_path": [
+    "C:\\dev\\codex\\dual_tail_characterization\\scripts",
+    "C:\\dev\\codex\\dual_tail_characterization\\tests",
+    "C:\\dev\\codex\\dual_tail_characterization",
+    "C:\\dev\\codex\\dual_tail_characterization\\migration\\2026-11-28\\guard",
+    "C:\\Users\\henry\\AppData\\Local\\Programs\\Python\\Python313\\python313.zip",
+    "C:\\Users\\henry\\AppData\\Local\\Programs\\Python\\Python313\\DLLs",
+    "C:\\Users\\henry\\AppData\\Local\\Programs\\Python\\Python313\\Lib",
+    "C:\\Users\\henry\\AppData\\Local\\Programs\\Python\\Python313",
+    "C:\\dev\\codex\\dual_tail_characterization\\.venv",
+    "C:\\dev\\codex\\dual_tail_characterization\\.venv\\Lib\\site-packages",
+    "C:\\dev\\codex\\dual_tail_characterization\\src"
+  ],
+  "guard": "Python audit-hook filesystem deny for original project"
+}

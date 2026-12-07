@@ -1,0 +1,2 @@
+view,style,color,normalization,density_edges,eye_rendering,supersampling,max_traces,time_bins_per_ui,amplitude_bins,reference_lines,eh_overlay,ew_overlay,ew_eye,selection,level,lane_start,lane_end,sample_phase,display_phase,amplitude_min,amplitude_max
+Dual-tail line schematic,combined,grayscale,log,smooth,Smooth Eye,2,30,64,96,True,False,False,0,full,0,0,3,0.5,0.0,,

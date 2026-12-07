@@ -1,0 +1,26 @@
+{
+  "executable": "C:\\dev\\codex\\dual_tail_characterization\\.venv\\Scripts\\python.exe",
+  "cwd": "C:\\dev\\codex\\dual_tail_characterization",
+  "argv": [
+    "scripts/release_reproducibility.py",
+    "--output",
+    "migration/2026-11-28/reference_reproduction"
+  ],
+  "blocked": [],
+  "operations": {
+    "open": 929,
+    "os.listdir": 100
+  },
+  "sys_path": [
+    "C:\\dev\\codex\\dual_tail_characterization\\scripts",
+    "C:\\dev\\codex\\dual_tail_characterization\\migration\\2026-11-28\\guard",
+    "C:\\Users\\henry\\AppData\\Local\\Programs\\Python\\Python313\\python313.zip",
+    "C:\\Users\\henry\\AppData\\Local\\Programs\\Python\\Python313\\DLLs",
+    "C:\\Users\\henry\\AppData\\Local\\Programs\\Python\\Python313\\Lib",
+    "C:\\Users\\henry\\AppData\\Local\\Programs\\Python\\Python313",
+    "C:\\dev\\codex\\dual_tail_characterization\\.venv",
+    "C:\\dev\\codex\\dual_tail_characterization\\.venv\\Lib\\site-packages",
+    "C:\\dev\\codex\\dual_tail_characterization\\src"
+  ],
+  "guard": "Python audit-hook filesystem deny for original project"
+}

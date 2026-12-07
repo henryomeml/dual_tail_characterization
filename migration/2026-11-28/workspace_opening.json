@@ -1,0 +1,20 @@
+{
+  "observed_utc": "2026-11-29T07:33:27.105956+00:00",
+  "workspace": "C:\\dev\\codex\\dual_tail_characterization\\dual_tail_characterization.code-workspace",
+  "workspace_trusted": true,
+  "original_editor_closed": true,
+  "interpreter_ui_selected": true,
+  "interpreter_status": "3.13.2 (.venv)",
+  "interpreter_path": "C:\\dev\\codex\\dual_tail_characterization\\.venv\\Scripts\\python.exe",
+  "codex_ready": true,
+  "codex_status": "Codex sidebar rendered successfully after workspace-scoped Copilot isolation: Chats list and Do anything composer visible; no agent prompt was sent",
+  "recovery_attempts": [
+    "Explicit interpreter at workspace scope",
+    "Exclude saved data from analysis and watching",
+    "Disable preview Python environment selector for this workspace",
+    "Window reload and full process restart",
+    "Read-only DevTools inspection: Copilot Chat dominated a stalled extension-host sample",
+    "Disable built-in Copilot for this workspace only and restart"
+  ],
+  "global_extensions_uninstalled_or_updated": false
+}

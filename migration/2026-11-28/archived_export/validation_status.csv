@@ -1,0 +1,7 @@
+quantity,status,value
+generation,complete,no amplitude clipping
+validation population,available,"all eligible observations, independent of displayed trace limit"
+Fixed-phase EH / 1D GMM,supported,computed separately from generation in Eye Height analysis / selected-run export
+Fixed-amplitude EW,supported,separate accepted-crossing analysis; explicit quality thresholds
+BER / SER,unavailable,no conversion from conditional amplitude/timing tails
+internal variance diagnostics,available,"prescribed mixture parameters, actual occurrence weights"

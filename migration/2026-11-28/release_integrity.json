@@ -1,0 +1,7 @@
+{
+  "status": "passed",
+  "archive": "C:\\dev\\codex\\dual_tail_characterization\\validation_releases\\2026-11-28\\validated-2026-11-28.zip",
+  "archive_sha256": "9afa68db307c9c8edab50a7dbaa8fc7a33cad7f14ebb1bbb09099c0ddadf9cc7",
+  "verified_files": 6509,
+  "method": "SHA256 of ZIP and every contained file"
+}

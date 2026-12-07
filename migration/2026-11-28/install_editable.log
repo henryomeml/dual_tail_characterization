@@ -1,0 +1,13 @@
+Obtaining file:///C:/dev/codex/dual_tail_characterization
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: dual-tail-characterization
+  Building editable for dual-tail-characterization (pyproject.toml): started
+  Building editable for dual-tail-characterization (pyproject.toml): finished with status 'done'
+  Created wheel for dual-tail-characterization: filename=dual_tail_characterization-0.1.0-0.editable-py3-none-any.whl size=1840 sha256=626ad725cb3e7bab5c81d2095fcc01c985bcaff089f883b0b1504d6ec8c38ce4
+  Stored in directory: C:\Users\henry\AppData\Local\Temp\pip-ephem-wheel-cache-ls53vwke\wheels\ef\d5\79\b457e21d30d11e3516b181ee06834ce2472245e9494367c531
+Successfully built dual-tail-characterization
+Installing collected packages: dual-tail-characterization
+Successfully installed dual-tail-characterization-0.1.0

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "sha256": {
+    "waveform.npz": "24160a184ba7dcc7d5ffa65653bad7c175688c96e729ff71d6b1def839f802cb",
+    "gui_config.json": "33baf27048b44f3fff40736996aeba8fed6429cb132e903b1977d4695083a200",
+    "gui_plot_settings.json": "55b689b3986f96ca66006fc2dbd687a79b1a99610d772bf495a44708bf7d48f0",
+    "run_data_tables.json": "f3f6f3ab4cd6f6decf09cff080aa8b82397c93e8b335706525fdd873e2ed0ba1",
+    "eye_height_analysis.json": "fd6d2a823f7fe7b980df148b276f791092ba067546bd9d8913f26bc8b8f0efe5",
+    "eye_width_analysis.json": "25e79b332a90a94fbaa59ab8b6a6226fad66c21aab9cc6feabbd9f03f5103526",
+    "shared_phase_analysis.json": "77acd994c152753ce86c8118e7e770a27757ab3153d80695a0114ffae174ccea",
+    "eye_timing_analysis.json": "599db5655c5b6d61f3c646da8ff7997068d5a02f208cba4410758bfaaaa2a3e4",
+    "amplitude_analysis.json": "feef9e5f8435610483357b2ed784dcead5144d1509c4c6a29dc93fb9b5989548"
+  }
+}
