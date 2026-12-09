@@ -16,3 +16,5 @@ build/
 # Disposable migration verification files
 /migration/**/pytest_tmp/
 /migration/**/mpl_cache/
+
+.history/
