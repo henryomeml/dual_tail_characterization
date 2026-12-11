@@ -1,4 +1,4 @@
-"""Separate numerical import/display workspace. No dual-tail analysis is invoked."""
+"""Numerical import/display workspace with independent Part 2 analysis controls."""
 import tkinter as tk
 import csv
 import textwrap
@@ -173,6 +173,8 @@ class TwoChannelWindow(tk.Toplevel):
             box.bind('<<ComboboxSelected>>', lambda e, k=key: self.redraw(k))
             segbox.bind('<<ComboboxSelected>>', lambda e, k=key: self.redraw(k))
             self.redraw(key)
+        from .channel_analysis_gui import AnalysisControls
+        self.analysis = AnalysisControls(self)
         self.bind('<Configure>', self.resize)
         self.arrange(False)
 
@@ -195,6 +197,9 @@ class TwoChannelWindow(tk.Toplevel):
 
     def set_capture(self, key, capture):
         self.store.replace(key, capture)
+        if hasattr(self, "analysis"):
+            self.analysis.session.invalidate(key)
+            self.analysis.refresh()
         view = self.views[key]
         view['segment'].set('0')
         view['segbox'].configure(values=tuple(map(str, range(len(capture.segments)))) if capture else ('0',))
@@ -235,5 +240,21 @@ class TwoChannelWindow(tk.Toplevel):
                 f'{capture.structure}; {capture.time_basis}; PAM{capture.pam_order}\n'
                 f'Rs={1/capture.symbol_period_s:.8g} Baud; UI={capture.symbol_period_s:.8g} s; '
                 f'phase={capture.reference_ui:g} UI\nColumns: {", ".join(capture.columns)}')
+        if capture is not None and hasattr(self, 'analysis'):
+            result = self.analysis.session.current(key)
+            if result and result.get('amplitude'):
+                shared = result['shared_phase']
+                phase = shared['final_phase_ui'] if shared['status']=='converged' else result['settings']['initial_phase_ui']
+                # Existing common-clock coordinate maps to source symbol phase minus .5.
+                eye.axvline((phase-.5) % int(view['width'].get()), color='black', ls='--', lw=.8)
+                for row in result['amplitude']['rows']:
+                    if row['estimate_type'] not in ('empirical','fitted') or row['status']!='available' or row['tail_support_status']!='supported':
+                        continue
+                    if result['settings']['method'] not in ('both', row['estimate_type']):
+                        continue
+                    style = '-' if row['estimate_type']=='empirical' else ':'
+                    for name in ('lower_boundary','upper_boundary'):
+                        if row[name] is not None:
+                            eye.axhline(row[name],color='black',ls=style,lw=.6)
         fig.tight_layout(pad=1.4)
         view['canvas'].draw_idle()

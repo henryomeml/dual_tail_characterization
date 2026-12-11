@@ -190,6 +190,9 @@ def analyze_populations(samples,references,settings,*,run_id,unit,reference_reas
 
 def analyze_run(record,settings=None):
     """Extract one linear-interpolated saved amplitude per eligible labeled symbol."""
+    adapter = getattr(record.snapshot, "import_adapter", None)
+    if adapter is not None:
+        return adapter.amplitude(record, settings or EHSettings())
     settings=settings or EHSettings()
     data=record.data;c=record.snapshot.config;n=len(c.levels);arrays=data.arrays
     references=[None]*n;reason="no independently known post-channel/phase distribution"

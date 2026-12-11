@@ -102,3 +102,12 @@ the existing Export selected action exports generator runs, not these imported c
 Close/reopen of the import window clears that workspace. No image import, independent
 channel EH/EW analysis, channel-comparison matrix, automatic clock recovery or persistence
 of the imported workspace is implemented in Part 1.
+
+
+## Part 2 analysis and comparison
+
+Independent channel analysis and comparison/export are now available. See
+[two_channel_analysis.md](two_channel_analysis.md) for settings, receiver-conditioned
+population eligibility, shared phase, per-eye results and CSV/JSON/workbook export.
+This supersedes the Part 1 analysis-only scope limitation; imported workspace
+persistence and image import remain unavailable.

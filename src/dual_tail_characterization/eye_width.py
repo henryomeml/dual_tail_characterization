@@ -164,6 +164,9 @@ def analyze_width(record,settings=None,progress=lambda message:None,*,before_fit
     an independent configured reference. It must not mutate those records.
     Default extraction, fits and estimates follow the original code path.
     """
+    adapter = getattr(record.snapshot, "import_adapter", None)
+    if adapter is not None:
+        return adapter.width(record, settings or EWSettings())
     settings=settings or EWSettings();data=record.data
     if data is None or data.waveform is None:raise ValueError('EW needs a saved continuous waveform; independent finite lanes have no preceding/following symbol edges')
     w=data.waveform;c=w.config;n=len(c.levels)
