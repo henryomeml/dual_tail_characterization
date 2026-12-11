@@ -113,6 +113,7 @@ class PamApplication:
         self.log_widget=ScrolledText(log_frame,height=6,wrap="word",state="disabled")
         self.log_widget.pack(fill="both",expand=True)
         log_frame.bind("<Configure>",lambda event:self._summary_width(event.width))
+        ttk.Button(right, text="Two-Channel Import…", command=self.open_two_channel).pack(fill="x", padx=4, pady=3)
         controls=ttk.Frame(right)
         controls.pack(fill="x",padx=4,pady=3)
         ttk.Label(controls,text="Generation mode").grid(row=0,column=0,sticky="w")
@@ -352,11 +353,20 @@ class PamApplication:
         ttk.Label(page.body,text="Histograms use one observation per segment at phase u. Level conditioning uses the starting symbol; pooled level spread is not a component sigma. Validation always uses all eligible observations. Smooth Eye uses a reproducible display subset; its coverage pixels are never measurements. Raw Counts uses every eligible numerical sample.",wraplength=430).grid(row=row+1,column=0,columnspan=2,sticky="ew",padx=5,pady=8)
         page.body.columnconfigure(1,weight=1)
 
+    def open_two_channel(self):
+        from .two_channel_gui import TwoChannelWindow
+        window = getattr(self, 'two_channel_window', None)
+        if window is not None and window.winfo_exists():
+            window.lift()
+        else:
+            self.two_channel_window = TwoChannelWindow(self.root)
+
     def _menus(self):
         menu=tk.Menu(self.root)
         file_menu=tk.Menu(menu,tearoff=False)
         for label,command in (("Open saved run…",self.open_saved_run),("Load configuration JSON…",self.load_json),("Save configuration JSON…",self.save_json),("Import active table CSV…",self.import_csv),("Export active table CSV…",self.export_csv),("Export selected run",self.export_selected)):
             file_menu.add_command(label=label,command=command)
+        file_menu.add_command(label="Two-Channel Import…", command=self.open_two_channel)
         file_menu.add_separator()
         file_menu.add_command(label="Exit",command=self.close)
         menu.add_cascade(label="File",menu=file_menu)

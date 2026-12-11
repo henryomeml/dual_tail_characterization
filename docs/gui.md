@@ -165,3 +165,11 @@ The **Eye Width** tab extracts fixed-amplitude left/right crossings from the sel
 ## Reopen a persisted run
 
 File > Open saved run selects an exported run directory and restores its waveform, configuration, plotting settings and cached EH/EW/Tasks 1-3 analyses without generation or fitting. Embedded configuration and analysis-source signatures are checked. Numeric arrays are read-only. New exports use a separate `<original>_reloaded` directory. Remove an already-open run ID before reopening it. New exports retain typed backend validation tables in `run_data_tables.json`; older exports can restore waveform and analysis groups but may lack these original backend tables. Historical VEC caches retain their original metadata and remain unavailable/stale under the current convention until explicitly recomputed; units alone do not assign a convention.
+
+
+## Two-Channel Import
+
+Use the Two-Channel Import button or File menu for the separate numerical CSV/TXT
+workspace. See [two_channel_import.md](two_channel_import.md) for preview, capture
+structure, units, timing declarations, 1UI/2UI availability and verification commands.
+Imported channels are not passed into the existing generator or analysis exports.
