@@ -1,0 +1,61 @@
+[
+  {
+    "name": "source_import",
+    "command": [
+      "C:\\dev\\codex\\dual_tail_characterization\\.venv\\Scripts\\python.exe",
+      "-c",
+      "import dual_tail_characterization,dual_tail_characterization.gui,sys,struct,json; from pathlib import Path; p=Path(dual_tail_characterization.__file__).resolve(); assert p.is_relative_to(Path.cwd()/'src'),p; assert sys.version_info[:3]==(3,13,2); assert struct.calcsize('P')*8==64; print(json.dumps(dict(package=str(p),executable=sys.executable,python=sys.version,architecture_bits=struct.calcsize('P')*8),indent=2))"
+    ],
+    "returncode": 0,
+    "status": "passed",
+    "seconds": 176.02601769997273
+  },
+  {
+    "name": "release_integrity",
+    "command": [
+      "C:\\dev\\codex\\dual_tail_characterization\\.venv\\Scripts\\python.exe",
+      "C:\\dev\\codex\\dual_tail_characterization\\migration\\2026-11-28\\migration_verify_release.py"
+    ],
+    "returncode": 0,
+    "status": "passed",
+    "seconds": 115.06115399999544
+  },
+  {
+    "name": "regression",
+    "command": [
+      "C:\\dev\\codex\\dual_tail_characterization\\.venv\\Scripts\\python.exe",
+      "-m",
+      "pytest",
+      "-q",
+      "-o",
+      "addopts=",
+      "--basetemp=migration/2026-11-28/pytest_tmp",
+      "--junitxml=migration/2026-11-28/pytest.xml"
+    ],
+    "returncode": 0,
+    "status": "passed",
+    "seconds": 764.6230692000245
+  },
+  {
+    "name": "archived_GUI",
+    "command": [
+      "C:\\dev\\codex\\dual_tail_characterization\\.venv\\Scripts\\python.exe",
+      "C:\\dev\\codex\\dual_tail_characterization\\migration\\2026-11-28\\migration_archived_gui.py"
+    ],
+    "returncode": 0,
+    "status": "passed",
+    "seconds": 366.1029888000339
+  },
+  {
+    "name": "reference_reproduction",
+    "command": [
+      "C:\\dev\\codex\\dual_tail_characterization\\.venv\\Scripts\\python.exe",
+      "scripts/release_reproducibility.py",
+      "--output",
+      "migration/2026-11-28/reference_reproduction"
+    ],
+    "returncode": 0,
+    "status": "passed",
+    "seconds": 255.99781949998578
+  }
+]

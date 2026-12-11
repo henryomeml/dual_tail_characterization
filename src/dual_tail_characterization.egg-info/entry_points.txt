@@ -1,0 +1,3 @@
+[console_scripts]
+pam-gui = dual_tail_characterization.gui:main
+pam-waveform = dual_tail_characterization.cli:main

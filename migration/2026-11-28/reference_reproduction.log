@@ -1,0 +1,168 @@
+{
+  "status": "passed",
+  "archived_configuration": "drawings\\dual_tail_overlay\\gui_config.json",
+  "exact_checks": [
+    {
+      "check": "Archived waveform reanalysis: Task 1 entire result",
+      "expected": "saved shared_phase_analysis.json",
+      "measured": "exactly equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Archived waveform reanalysis: Task 2 entire result",
+      "expected": "saved eye_timing_analysis.json",
+      "measured": "exactly equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Archived Task 3 unchanged moments, EH, Q and SNR",
+      "expected": "accepted saved values",
+      "measured": "exactly equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Unclassified historical voltage is not silently assigned a VEC convention",
+      "expected": "unavailable",
+      "measured": "unavailable",
+      "tolerance": null
+    },
+    {
+      "check": "Regenerated waveform array time",
+      "expected": "archived bytes",
+      "measured": "bitwise equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Regenerated waveform array ideal",
+      "expected": "archived bytes",
+      "measured": "bitwise equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Regenerated waveform array noiseless",
+      "expected": "archived bytes",
+      "measured": "bitwise equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Regenerated waveform array final",
+      "expected": "archived bytes",
+      "measured": "bitwise equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Regenerated waveform array symbol_indices",
+      "expected": "archived bytes",
+      "measured": "bitwise equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Regenerated waveform array symbol_amplitudes",
+      "expected": "archived bytes",
+      "measured": "bitwise equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Regenerated waveform array symbol_boundaries",
+      "expected": "archived bytes",
+      "measured": "bitwise equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Regenerated waveform array guard_symbol_indices",
+      "expected": "archived bytes",
+      "measured": "bitwise equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Regenerated waveform array symbol_centers",
+      "expected": "archived bytes",
+      "measured": "bitwise equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Regenerated waveform array symbol_endpoint_values",
+      "expected": "archived bytes",
+      "measured": "bitwise equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Regenerated waveform array endpoint_standard_normals",
+      "expected": "archived bytes",
+      "measured": "bitwise equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Regenerated experiment array segments",
+      "expected": "archived array",
+      "measured": "exactly equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Regenerated experiment array segment_labels",
+      "expected": "archived array",
+      "measured": "exactly equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Regenerated experiment array segment_start_symbols",
+      "expected": "archived array",
+      "measured": "exactly equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Regenerated experiment array level_samples",
+      "expected": "archived array",
+      "measured": "exactly equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Regenerated experiment array endpoint_means",
+      "expected": "archived array",
+      "measured": "exactly equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Regenerated experiment array endpoint_sigmas",
+      "expected": "archived array",
+      "measured": "exactly equal",
+      "tolerance": 0
+    },
+    {
+      "check": "Regenerated reference Tasks 1 and 2",
+      "expected": "archived reanalysis",
+      "measured": "exactly equal",
+      "tolerance": 0
+    }
+  ],
+  "tolerance_checks": [
+    {
+      "check": "Corrected VEC eye 0",
+      "expected": 2.7036748606258083,
+      "measured": 2.7036748606258083,
+      "signed_error": 0.0,
+      "tolerance": 1e-12,
+      "unit": "dB",
+      "basis": "Previously accepted Claim 16 values; no baseline replacement"
+    },
+    {
+      "check": "Corrected VEC eye 1",
+      "expected": 3.504223200674047,
+      "measured": 3.504223200674047,
+      "signed_error": 0.0,
+      "tolerance": 1e-12,
+      "unit": "dB",
+      "basis": "Previously accepted Claim 16 values; no baseline replacement"
+    },
+    {
+      "check": "Corrected VEC eye 2",
+      "expected": 2.662901260722394,
+      "measured": 2.662901260722394,
+      "signed_error": 0.0,
+      "tolerance": 1e-12,
+      "unit": "dB",
+      "basis": "Previously accepted Claim 16 values; no baseline replacement"
+    }
+  ],
+  "reference_baseline_replaced": false
+}

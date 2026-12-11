@@ -108,6 +108,8 @@ class LaneDraft:
 def update_shared_levels(snapshot, updates):
     """Edit global level endpoints while retaining per-lane connectors and reuse."""
     from .experiment_config import ExperimentConfig, number
+    if snapshot.to_dict().get('level_components'):
+        raise ValueError('Explicit level components are active: edit means/sigmas in Level Components, not nominal lane references')
     if snapshot.mode not in ("shared_endpoints","history_endpoints"):
         raise ValueError("Shared level editing requires a shared endpoint mode")
     raw=snapshot.to_dict();overrides=raw.pop("lane_overrides",None)
@@ -131,6 +133,8 @@ def update_shared_levels(snapshot, updates):
 def independent_copy(snapshot):
     """Explicit copy into finite independent lanes; never join these as a waveform."""
     from .experiment_config import ExperimentConfig
+    if snapshot.to_dict().get('level_components'):
+        raise ValueError('A level mixture cannot be represented by a single-sigma independent-lane copy; load an ordinary independent-lane preset explicitly')
     rows=effective_parameters(snapshot);raw=snapshot.to_dict()
     n=len(raw["levels"])
     for row in rows:row["weight"]=1/(n*n)

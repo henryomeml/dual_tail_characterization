@@ -1,0 +1,11 @@
+{
+  "checked_utc": "2026-11-29T06:49:49.132573+00:00",
+  "original_project_GUI_and_validation_jobs_running": false,
+  "process_inspection": "Elevated Win32_Process query found no python/pythonw processes before inventory",
+  "python": "3.13.2 (tags/v3.13.2:4f8bb39, Feb  4 2025, 15:23:48) [MSC v.1942 64 bit (AMD64)]",
+  "python_executable": "C:\\Users\\henry\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+  "architecture_bits": 64,
+  "external_drive": "D: removable drive reported zero capacity; no usable external drive detected",
+  "backup_choice": "C:/Users/henry/Backups/dual_tail_characterization/validated-2026-11-28",
+  "backup_on_same_physical_disk": true
+}

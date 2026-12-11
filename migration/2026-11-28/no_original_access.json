@@ -1,0 +1,9 @@
+{
+  "status": "passed",
+  "guarded_processes": 5,
+  "blocked_attempts": 0,
+  "audited_operations": 8660,
+  "scope": "Python open/listdir/scandir/chdir; native OS file activity is not traced",
+  "package_import_verified_from_new_source": true,
+  "original_project_was_not_renamed_or_deleted": true
+}

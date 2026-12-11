@@ -1,0 +1,20 @@
+quantity,input,effective,unit,status
+levels,"[0.0, 1.0, 2.0, 3.0]","[0.0, 1.0, 2.0, 3.0]",see configuration,configured
+symbol_period,1e-10,1e-10,see configuration,configured
+samples_per_ui,128,128,see configuration,configured
+n_symbols,16000,16000,see configuration,configured
+seed,123,123,see configuration,configured
+symbol_mode,random,random,see configuration,configured
+sequence,,,see configuration,configured
+probabilities,"[0.25, 0.25, 0.25, 0.25]","[0.25, 0.25, 0.25, 0.25]",see configuration,configured
+transition_10_90_ui,0.2,0.2,see configuration,configured
+channel_bandwidth_hz,,,see configuration,configured
+noise_std,0.0,0.0,see configuration,configured
+display_phase_ui,0.0,0.0,see configuration,configured
+amplitude_unit,V,V,see configuration,configured
+tail_tolerance,1e-10,1e-10,see configuration,configured
+waveform_mode,shared_endpoints,shared_endpoints,see configuration,configured
+endpoint_sigmas,"[0.045, 0.07, 0.07, 0.045]","[0.045, 0.07, 0.07, 0.045]",see configuration,configured
+shared_kappa,10.0,10.0,see configuration,configured
+generator,shared_endpoints,shared_endpoints,,explicit dispatch
+endpoint rule,shared_endpoints,shared_endpoints,,available

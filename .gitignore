@@ -1,3 +1,4 @@
+# Generated outputs and separately preserved reference/release data
 __pycache__/
 .pytest_cache/
 .pytest-tmp/
@@ -5,3 +6,15 @@ __pycache__/
 *.egg-info/
 .venv/
 build/
+
+# add after migration
+/runs/
+/references/
+/validation_releases/
+/drawings/
+
+# Disposable migration verification files
+/migration/**/pytest_tmp/
+/migration/**/mpl_cache/
+
+.history/

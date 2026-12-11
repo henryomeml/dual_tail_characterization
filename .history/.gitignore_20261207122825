@@ -1,0 +1,17 @@
+# __pycache__/
+# .pytest_cache/
+# .pytest-tmp/
+# .validation_preview/
+# *.egg-info/
+# .venv/
+# build/
+
+# Generated outputs and separately preserved reference/release data
+/runs/
+/references/
+/validation_releases/
+/drawings/
+
+# Disposable migration verification files
+/migration/**/pytest_tmp/
+/migration/**/mpl_cache/

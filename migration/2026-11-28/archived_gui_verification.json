@@ -1,0 +1,12 @@
+{
+  "status": "passed",
+  "source": "C:\\dev\\codex\\dual_tail_characterization\\validation_releases\\2026-11-28\\results\\workflow\\generated\\run_20261128_140813_73e941d1",
+  "export": "C:\\dev\\codex\\dual_tail_characterization\\migration\\2026-11-28\\archived_export",
+  "all_five_analysis_groups_exact": true,
+  "waveform_exact": true,
+  "GUI_JSON_exact": true,
+  "XLSX_absolute_tolerance": 1e-12,
+  "overlays_available": true,
+  "callback_errors": [],
+  "output_under_new_root": true
+}

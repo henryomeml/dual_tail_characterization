@@ -9,7 +9,7 @@ from .eyes import extract_eye
 from .experiment_backend import phase_samples
 
 PLOT_LOCK=threading.RLock()
-VIEWS=("Waveform","1UI pattern","2UI eye","Level histogram","Lane histogram","Eye Height")
+VIEWS=("Waveform","1UI pattern","2UI eye","Level histogram","Lane histogram","Eye Height","Eye Width","Shared Phase","Eye Center Offsets","Dual-tail eye-opening overlay","Dual-tail line schematic")
 
 
 @dataclass(frozen=True)
@@ -26,14 +26,20 @@ class PlotSettings:
     amplitude_bins: int=96
     reference_lines: bool=True
     eh_overlay: bool=False
+    ew_overlay: bool=False
+    ew_eye: int=0
     selection: str="full"
     level: int=0
     lane_start: int=0
     lane_end: int=3
     sample_phase: float=.5
     display_phase: float=0.
+    amplitude_min: float | None=None
+    amplitude_max: float | None=None
 
     def __post_init__(self):
+        if (self.amplitude_min is None)!=(self.amplitude_max is None):raise ValueError('Supply both amplitude limits or leave both blank')
+        if self.amplitude_min is not None and (not np.isfinite(self.amplitude_min) or not np.isfinite(self.amplitude_max) or self.amplitude_min>=self.amplitude_max):raise ValueError('Amplitude limits must be finite and increasing')
         if self.view not in VIEWS or self.style not in ("density","traces","combined") or self.color not in ("grayscale","color") or self.normalization not in ("linear","log"):
             raise ValueError("invalid plot view, rendering style, colormap or normalization")
         if self.eye_rendering not in ("Raw Counts","Smooth Eye"):
@@ -49,7 +55,7 @@ class PlotSettings:
                 raise ValueError(f"{key} must be a positive integer")
         if self.amplitude_bins>2048:
             raise ValueError("amplitude_bins must be <=2048")
-        for key in ("level","lane_start","lane_end"):
+        for key in ("level","lane_start","lane_end","ew_eye"):
             if not isinstance(getattr(self,key),int) or getattr(self,key)<0:
                 raise ValueError(f"{key} must be a nonnegative integer")
         if not np.isfinite(self.sample_phase) or not 0<=self.sample_phase<=1 or not np.isfinite(self.display_phase):
@@ -107,6 +113,21 @@ def render_run(figure,record,settings=None):
     arrays={}
     with PLOT_LOCK:
         figure.clear()
+        if settings.view in ('Dual-tail eye-opening overlay','Dual-tail line schematic'):
+            from .eye_opening_overlay import render_overlay
+            return render_overlay(figure,record,settings,schematic=settings.view=='Dual-tail line schematic')
+        if settings.view=='Eye Center Offsets':
+            from .shared_phase_plotting import plot_center_offsets
+            plot_center_offsets(figure,record)
+            return None
+        if settings.view=='Shared Phase':
+            from .shared_phase_plotting import plot_shared_phase
+            plot_shared_phase(figure,record)
+            return arrays
+        if settings.view=='Eye Width':
+            from .eye_width_plotting import plot_width
+            plot_width(figure,record,settings.ew_eye)
+            return arrays
         # Reset the layout starting point so repeated redraws have identical
         # final pixel geometry (and can reuse their display coverage cache).
         figure.subplots_adjust(left=.125,right=.9,bottom=.11,top=.88,wspace=.2,hspace=.2)
@@ -149,6 +170,7 @@ def render_run(figure,record,settings=None):
             low,high=min(float(source.min()),min(c.levels)),max(float(source.max()),max(c.levels))
             pad=.08*(high-low) or .1
             limits=(low-pad,high+pad)
+            if settings.amplitude_min is not None:limits=(settings.amplitude_min,settings.amplitude_max)
             cache=getattr(figure,"_eye_hist_cache",{})
             source_id=id(w.final) if w is not None else id(data.arrays["segments"])
             key=(id(data),source_id,length,settings.display_phase,settings.selection,settings.level,settings.lane_start,settings.lane_end,
@@ -183,7 +205,8 @@ def render_run(figure,record,settings=None):
                 refs=[.5] if length==1 else [.5,1.,1.5]
                 for value in refs:
                     ax.axvline(value-settings.display_phase,color="gray",lw=.6,linestyle="--")
-                if record.snapshot.to_dict().get("lane_overrides"):
+                from .eye_timing import current_eye_timing
+                if record.snapshot.to_dict().get("lane_overrides") and not (length==2 and current_eye_timing(record)):
                     from .lane_parameters import effective_parameters
                     lookup={(r["start"],r["end"]):r for r in effective_parameters(record.snapshot)}
                     if w is None:
@@ -226,6 +249,12 @@ def render_run(figure,record,settings=None):
         if settings.eh_overlay and settings.view in ("1UI pattern","2UI eye"):
             from .eye_height_plotting import overlay_height
             overlay_height(ax,record,settings)
+        if settings.ew_overlay and settings.view=='2UI eye':
+            from .eye_width_plotting import overlay_width
+            overlay_width(ax,record,settings)
+        if settings.view=='2UI eye':
+            from .shared_phase_plotting import overlay_shared_phase
+            overlay_shared_phase(ax,record,settings)
         figure.tight_layout()
         if smooth_pending is not None:
             from .smooth_eye import smooth_coverage

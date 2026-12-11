@@ -1,0 +1,3 @@
+run_id,eye_id,side,estimate_type,component_id,weight,mean_ui,sigma_ui,mean_seconds,sigma_seconds,fit_status,fit_diagnostics,variance_floor_ui2,variance_floor_seconds2
+73e941d1d91d4dcfb0e4ad8d3000ab7b,0,left,fitted,0,1.0,0.4871436544410873,0.10845088808404721,4.871436544410873e-11,1.084508880840472e-11,converged,"{""status"": ""converged"", ""iterations"": 0, ""initialization"": ""sample mean and MLE variance"", ""variance_floor"": 1e-10}",1e-10,1e-30
+73e941d1d91d4dcfb0e4ad8d3000ab7b,0,right,fitted,0,1.0,1.4871834501472152,0.10846455815843863,1.4871834501472151e-10,1.0846455815843864e-11,converged,"{""status"": ""converged"", ""iterations"": 0, ""initialization"": ""sample mean and MLE variance"", ""variance_floor"": 1e-10}",1e-10,1e-30

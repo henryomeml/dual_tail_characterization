@@ -1,0 +1,53 @@
+{
+  "branch": "codex/migrate-local-2026-11-28",
+  "tag_unchanged": "0247f0145c2a5a75843885ac5ceedc64b3dda8e0",
+  "changes": [
+    {
+      "path": ".vscode/settings.json",
+      "before_sha256": "b3f38d5469db454a51c0c705ae9160a4e133df1f23c19f7086cce7169a544aa9",
+      "after_sha256": "ea26dd5bd7ebca9004974153b134de79e9d269d58b3e330a29c933f19d48b7e2"
+    },
+    {
+      "path": ".vscode/launch.json",
+      "before_sha256": null,
+      "after_sha256": "e08da4b9fcda3d9f8d1b4a9c43890d6ac076374f9276cd5254e710ac3b6b85f0"
+    },
+    {
+      "path": ".vscode/tasks.json",
+      "before_sha256": null,
+      "after_sha256": "5d1a624f35b6e0f6c0428fb61c4f9699ad1b3ec03514706ca9fa01dbf42ccc9c"
+    },
+    {
+      "path": "dual_tail_characterization.code-workspace",
+      "before_sha256": null,
+      "after_sha256": "bcf26b7629eadcb3d3f3b4cd010a56402596fa7f8e8a45996623abf117f95ace"
+    },
+    {
+      "path": "README.md",
+      "before_sha256": "eb224e8c0c24b9d896a4dfd49431f8b61728e4206066740f5637430aae38ab4e",
+      "after_sha256": "5525e3695295d24c0863e92eb37441f7130c47ff4384315b527fe33a7a978f27"
+    },
+    {
+      "path": "migration/2026-11-28/configurations/separated_centers.json",
+      "before_sha256": null,
+      "after_sha256": "76288f924da58005116b5f19c3a7b8bb675bc3c66950868c4c1a60226efc72e4"
+    },
+    {
+      "path": ".git/info/exclude",
+      "before_sha256": "6671fe83b7a07c8932ee89164d1f2793b2318058eb8b98dc5c06ee0a5a3b0ec1",
+      "after_sha256": "6941376771eada051db8791a5512579ef3c3eab6beddc8bfe93b8c5af08ae2cd",
+      "purpose": "Ignore disposable caches only; preserve visibility of meaningful untracked files"
+    }
+  ],
+  "original_archived_output_root": "C:\\Users\\henry\\OneDrive\\Documents\\ChatGPT\\dual_tail_characterization\\validation_releases\\2026-11-28\\results\\workflow\\generated",
+  "active_output_root": "runs/gui",
+  "historical_reports_and_archives_unchanged": true,
+  "editor_startup_corrections": {
+    "reason": "Python-environment configure request and Codex renderer both timed out during initial extension startup; Pylance reported excessive source-file indexing; DevTools attributed 83.49 percent of a sampled ten-second extension-host interval to github.copilot-chat",
+    "explicit_interpreter": "C:\\dev\\codex\\dual_tail_characterization\\.venv\\Scripts\\python.exe",
+    "saved_data_removed_from_watcher_and_analysis_only": true,
+    "workspace_level_settings_for_window_scoped_keys": true,
+    "preview_environments_extension_disabled_for_this_workspace_only": true,
+    "builtin_Copilot_disabled_for_this_workspace_only": true
+  }
+}

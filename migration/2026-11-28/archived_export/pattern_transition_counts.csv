@@ -1,0 +1,17 @@
+start,end,count,status
+0,0,1022,observed
+0,1,1008,observed
+0,2,1017,observed
+0,3,974,observed
+1,0,987,observed
+1,1,984,observed
+1,2,1040,observed
+1,3,974,observed
+2,0,1031,observed
+2,1,1027,observed
+2,2,1029,observed
+2,3,984,observed
+3,0,981,observed
+3,1,966,observed
+3,2,985,observed
+3,3,990,observed

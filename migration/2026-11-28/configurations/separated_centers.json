@@ -1,0 +1,621 @@
+{
+  "amplitude_quantity": "electrical_voltage",
+  "base": {
+    "amplitude_unit": "V",
+    "channel_bandwidth_hz": null,
+    "display_phase_ui": 0.0,
+    "endpoint_sigmas": [
+      0.045,
+      0.07,
+      0.07,
+      0.045
+    ],
+    "levels": [
+      0.0,
+      1.0,
+      2.0,
+      3.0
+    ],
+    "n_symbols": 16000,
+    "noise_std": 0.0,
+    "probabilities": [
+      0.25,
+      0.25,
+      0.25,
+      0.25
+    ],
+    "samples_per_ui": 128,
+    "seed": 123,
+    "sequence": null,
+    "shared_kappa": 10.0,
+    "symbol_mode": "random",
+    "symbol_period": 1e-10,
+    "tail_tolerance": 1e-10,
+    "transition_10_90_ui": 0.2,
+    "waveform_mode": "shared_endpoints"
+  },
+  "common_impedance_reference": "Common fixed impedance reference for the electrical voltage validation preset",
+  "contexts": [],
+  "incoming": [
+    {
+      "end": 0,
+      "mean": 0,
+      "start": 0
+    },
+    {
+      "end": 1,
+      "mean": 1,
+      "start": 0
+    },
+    {
+      "end": 2,
+      "mean": 2,
+      "start": 0
+    },
+    {
+      "end": 3,
+      "mean": 2.91,
+      "start": 0
+    },
+    {
+      "end": 0,
+      "mean": 0.03,
+      "start": 1
+    },
+    {
+      "end": 1,
+      "mean": 1,
+      "start": 1
+    },
+    {
+      "end": 2,
+      "mean": 2,
+      "start": 1
+    },
+    {
+      "end": 3,
+      "mean": 2.94,
+      "start": 1
+    },
+    {
+      "end": 0,
+      "mean": 0.06,
+      "start": 2
+    },
+    {
+      "end": 1,
+      "mean": 1,
+      "start": 2
+    },
+    {
+      "end": 2,
+      "mean": 2.97,
+      "start": 2
+    },
+    {
+      "end": 3,
+      "mean": 2.97,
+      "start": 2
+    },
+    {
+      "end": 0,
+      "mean": 0.09,
+      "start": 3
+    },
+    {
+      "end": 1,
+      "mean": 1,
+      "start": 3
+    },
+    {
+      "end": 2,
+      "mean": 2,
+      "start": 3
+    },
+    {
+      "end": 3,
+      "mean": 3,
+      "start": 3
+    }
+  ],
+  "lane_overrides": [
+    {
+      "enabled": true,
+      "end": 0,
+      "kappa": 10.0,
+      "mean_end": 0.0,
+      "mean_start": 0.0,
+      "phase_shift": 0.0,
+      "sigma_end": 0.045,
+      "sigma_start": 0.045,
+      "slope_magnitude": null,
+      "slope_mode": "kappa",
+      "start": 0,
+      "weight": "sequence derived"
+    },
+    {
+      "enabled": true,
+      "end": 1,
+      "kappa": 10.0,
+      "mean_end": 1.0,
+      "mean_start": 0.0,
+      "phase_shift": -0.03,
+      "sigma_end": 0.07,
+      "sigma_start": 0.045,
+      "slope_magnitude": null,
+      "slope_mode": "kappa",
+      "start": 0,
+      "weight": "sequence derived"
+    },
+    {
+      "enabled": true,
+      "end": 2,
+      "kappa": 10.0,
+      "mean_end": 2.0,
+      "mean_start": 0.0,
+      "phase_shift": -0.06,
+      "sigma_end": 0.07,
+      "sigma_start": 0.045,
+      "slope_magnitude": null,
+      "slope_mode": "kappa",
+      "start": 0,
+      "weight": "sequence derived"
+    },
+    {
+      "enabled": true,
+      "end": 3,
+      "kappa": 10.0,
+      "mean_end": 3.0,
+      "mean_start": 0.0,
+      "phase_shift": 0.06,
+      "sigma_end": 0.045,
+      "sigma_start": 0.045,
+      "slope_magnitude": null,
+      "slope_mode": "kappa",
+      "start": 0,
+      "weight": "sequence derived"
+    },
+    {
+      "enabled": true,
+      "end": 0,
+      "kappa": 10.0,
+      "mean_end": 0.0,
+      "mean_start": 1.0,
+      "phase_shift": -0.03,
+      "sigma_end": 0.045,
+      "sigma_start": 0.07,
+      "slope_magnitude": null,
+      "slope_mode": "kappa",
+      "start": 1,
+      "weight": "sequence derived"
+    },
+    {
+      "enabled": true,
+      "end": 1,
+      "kappa": 10.0,
+      "mean_end": 1.0,
+      "mean_start": 1.0,
+      "phase_shift": 0.0,
+      "sigma_end": 0.07,
+      "sigma_start": 0.07,
+      "slope_magnitude": null,
+      "slope_mode": "kappa",
+      "start": 1,
+      "weight": "sequence derived"
+    },
+    {
+      "enabled": true,
+      "end": 2,
+      "kappa": 10.0,
+      "mean_end": 2.0,
+      "mean_start": 1.0,
+      "phase_shift": 0.0,
+      "sigma_end": 0.07,
+      "sigma_start": 0.07,
+      "slope_magnitude": null,
+      "slope_mode": "kappa",
+      "start": 1,
+      "weight": "sequence derived"
+    },
+    {
+      "enabled": true,
+      "end": 3,
+      "kappa": 10.0,
+      "mean_end": 3.0,
+      "mean_start": 1.0,
+      "phase_shift": 0.06,
+      "sigma_end": 0.045,
+      "sigma_start": 0.07,
+      "slope_magnitude": null,
+      "slope_mode": "kappa",
+      "start": 1,
+      "weight": "sequence derived"
+    },
+    {
+      "enabled": true,
+      "end": 0,
+      "kappa": 10.0,
+      "mean_end": 0.0,
+      "mean_start": 2.0,
+      "phase_shift": 0.0,
+      "sigma_end": 0.045,
+      "sigma_start": 0.07,
+      "slope_magnitude": null,
+      "slope_mode": "kappa",
+      "start": 2,
+      "weight": "sequence derived"
+    },
+    {
+      "enabled": true,
+      "end": 1,
+      "kappa": 10.0,
+      "mean_end": 1.0,
+      "mean_start": 2.0,
+      "phase_shift": 0.0,
+      "sigma_end": 0.07,
+      "sigma_start": 0.07,
+      "slope_magnitude": null,
+      "slope_mode": "kappa",
+      "start": 2,
+      "weight": "sequence derived"
+    },
+    {
+      "enabled": true,
+      "end": 2,
+      "kappa": 10.0,
+      "mean_end": 2.0,
+      "mean_start": 2.0,
+      "phase_shift": 0.0,
+      "sigma_end": 0.07,
+      "sigma_start": 0.07,
+      "slope_magnitude": null,
+      "slope_mode": "kappa",
+      "start": 2,
+      "weight": "sequence derived"
+    },
+    {
+      "enabled": true,
+      "end": 3,
+      "kappa": 10.0,
+      "mean_end": 3.0,
+      "mean_start": 2.0,
+      "phase_shift": 0.03,
+      "sigma_end": 0.045,
+      "sigma_start": 0.07,
+      "slope_magnitude": null,
+      "slope_mode": "kappa",
+      "start": 2,
+      "weight": "sequence derived"
+    },
+    {
+      "enabled": true,
+      "end": 0,
+      "kappa": 10.0,
+      "mean_end": 0.0,
+      "mean_start": 3.0,
+      "phase_shift": -0.02,
+      "sigma_end": 0.045,
+      "sigma_start": 0.045,
+      "slope_magnitude": null,
+      "slope_mode": "kappa",
+      "start": 3,
+      "weight": "sequence derived"
+    },
+    {
+      "enabled": true,
+      "end": 1,
+      "kappa": 10.0,
+      "mean_end": 1.0,
+      "mean_start": 3.0,
+      "phase_shift": 0.0,
+      "sigma_end": 0.07,
+      "sigma_start": 0.045,
+      "slope_magnitude": null,
+      "slope_mode": "kappa",
+      "start": 3,
+      "weight": "sequence derived"
+    },
+    {
+      "enabled": true,
+      "end": 2,
+      "kappa": 10.0,
+      "mean_end": 2.0,
+      "mean_start": 3.0,
+      "phase_shift": 0.03,
+      "sigma_end": 0.07,
+      "sigma_start": 0.045,
+      "slope_magnitude": null,
+      "slope_mode": "kappa",
+      "start": 3,
+      "weight": "sequence derived"
+    },
+    {
+      "enabled": true,
+      "end": 3,
+      "kappa": 10.0,
+      "mean_end": 3.0,
+      "mean_start": 3.0,
+      "phase_shift": 0.0,
+      "sigma_end": 0.045,
+      "sigma_start": 0.045,
+      "slope_magnitude": null,
+      "slope_mode": "kappa",
+      "start": 3,
+      "weight": "sequence derived"
+    }
+  ],
+  "lanes": [
+    {
+      "center": 0.5,
+      "end": 0,
+      "kappa": 10.0,
+      "mean_end": 0,
+      "mean_start": 0,
+      "sigma": 0.02,
+      "start": 0,
+      "weight": 0.0625
+    },
+    {
+      "center": 0.5,
+      "end": 1,
+      "kappa": 10.0,
+      "mean_end": 1,
+      "mean_start": 0.03,
+      "sigma": 0.02,
+      "start": 0,
+      "weight": 0.0625
+    },
+    {
+      "center": 0.5,
+      "end": 2,
+      "kappa": 10.0,
+      "mean_end": 2,
+      "mean_start": 0.06,
+      "sigma": 0.02,
+      "start": 0,
+      "weight": 0.0625
+    },
+    {
+      "center": 0.5,
+      "end": 3,
+      "kappa": 10.0,
+      "mean_end": 2.91,
+      "mean_start": 0.09,
+      "sigma": 0.02,
+      "start": 0,
+      "weight": 0.0625
+    },
+    {
+      "center": 0.5,
+      "end": 0,
+      "kappa": 10.0,
+      "mean_end": 0.03,
+      "mean_start": 1,
+      "sigma": 0.02,
+      "start": 1,
+      "weight": 0.0625
+    },
+    {
+      "center": 0.5,
+      "end": 1,
+      "kappa": 10.0,
+      "mean_end": 1,
+      "mean_start": 1,
+      "sigma": 0.02,
+      "start": 1,
+      "weight": 0.0625
+    },
+    {
+      "center": 0.5,
+      "end": 2,
+      "kappa": 10.0,
+      "mean_end": 2,
+      "mean_start": 1,
+      "sigma": 0.02,
+      "start": 1,
+      "weight": 0.0625
+    },
+    {
+      "center": 0.5,
+      "end": 3,
+      "kappa": 10.0,
+      "mean_end": 2.94,
+      "mean_start": 1,
+      "sigma": 0.02,
+      "start": 1,
+      "weight": 0.0625
+    },
+    {
+      "center": 0.5,
+      "end": 0,
+      "kappa": 10.0,
+      "mean_end": 0.06,
+      "mean_start": 2,
+      "sigma": 0.02,
+      "start": 2,
+      "weight": 0.0625
+    },
+    {
+      "center": 0.5,
+      "end": 1,
+      "kappa": 10.0,
+      "mean_end": 1,
+      "mean_start": 2,
+      "sigma": 0.02,
+      "start": 2,
+      "weight": 0.0625
+    },
+    {
+      "center": 0.5,
+      "end": 2,
+      "kappa": 10.0,
+      "mean_end": 2.97,
+      "mean_start": 2,
+      "sigma": 0.02,
+      "start": 2,
+      "weight": 0.0625
+    },
+    {
+      "center": 0.5,
+      "end": 3,
+      "kappa": 10.0,
+      "mean_end": 2.97,
+      "mean_start": 2,
+      "sigma": 0.02,
+      "start": 2,
+      "weight": 0.0625
+    },
+    {
+      "center": 0.5,
+      "end": 0,
+      "kappa": 10.0,
+      "mean_end": 0.09,
+      "mean_start": 2.91,
+      "sigma": 0.02,
+      "start": 3,
+      "weight": 0.0625
+    },
+    {
+      "center": 0.5,
+      "end": 1,
+      "kappa": 10.0,
+      "mean_end": 1,
+      "mean_start": 2.94,
+      "sigma": 0.02,
+      "start": 3,
+      "weight": 0.0625
+    },
+    {
+      "center": 0.5,
+      "end": 2,
+      "kappa": 10.0,
+      "mean_end": 2,
+      "mean_start": 2.97,
+      "sigma": 0.02,
+      "start": 3,
+      "weight": 0.0625
+    },
+    {
+      "center": 0.5,
+      "end": 3,
+      "kappa": 10.0,
+      "mean_end": 3,
+      "mean_start": 3,
+      "sigma": 0.02,
+      "start": 3,
+      "weight": 0.0625
+    }
+  ],
+  "levels": [
+    {
+      "level_id": 0,
+      "mean": 0.0,
+      "probability": 0.25,
+      "sigma": 0.045
+    },
+    {
+      "level_id": 1,
+      "mean": 1.0,
+      "probability": 0.25,
+      "sigma": 0.07
+    },
+    {
+      "level_id": 2,
+      "mean": 2.0,
+      "probability": 0.25,
+      "sigma": 0.07
+    },
+    {
+      "level_id": 3,
+      "mean": 3.0,
+      "probability": 0.25,
+      "sigma": 0.045
+    }
+  ],
+  "mode": "shared_endpoints",
+  "noise_model": "trace_offset",
+  "outgoing": [
+    {
+      "end": 0,
+      "mean": 0,
+      "start": 0
+    },
+    {
+      "end": 1,
+      "mean": 0.03,
+      "start": 0
+    },
+    {
+      "end": 2,
+      "mean": 0.06,
+      "start": 0
+    },
+    {
+      "end": 3,
+      "mean": 0.09,
+      "start": 0
+    },
+    {
+      "end": 0,
+      "mean": 1,
+      "start": 1
+    },
+    {
+      "end": 1,
+      "mean": 1,
+      "start": 1
+    },
+    {
+      "end": 2,
+      "mean": 1,
+      "start": 1
+    },
+    {
+      "end": 3,
+      "mean": 1,
+      "start": 1
+    },
+    {
+      "end": 0,
+      "mean": 2,
+      "start": 2
+    },
+    {
+      "end": 1,
+      "mean": 2,
+      "start": 2
+    },
+    {
+      "end": 2,
+      "mean": 2,
+      "start": 2
+    },
+    {
+      "end": 3,
+      "mean": 2,
+      "start": 2
+    },
+    {
+      "end": 0,
+      "mean": 2.91,
+      "start": 3
+    },
+    {
+      "end": 1,
+      "mean": 2.94,
+      "start": 3
+    },
+    {
+      "end": 2,
+      "mean": 2.97,
+      "start": 3
+    },
+    {
+      "end": 3,
+      "mean": 3,
+      "start": 3
+    }
+  ],
+  "output_root": "runs/gui",
+  "preset_name": "PAM4 separated eye centers"
+}

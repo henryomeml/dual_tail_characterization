@@ -1,0 +1,9 @@
+run_id,level_id,estimate_type,component_id,weight,mean,sigma,amplitude_unit,measurement_phase_ui,fit_status,fit_iterations,fit_initialization,fit_mean_log_likelihood,fit_variance_floor
+73e941d1d91d4dcfb0e4ad8d3000ab7b,0,prescribed,0,1.0,0.0,0.045,V,0.5,,,,,
+73e941d1d91d4dcfb0e4ad8d3000ab7b,0,fitted,0,1.0,7.184156302832698e-05,0.045684623745791436,V,0.5,converged,0,sample mean and MLE variance,,1e-08
+73e941d1d91d4dcfb0e4ad8d3000ab7b,1,prescribed,0,1.0,1.0,0.07,V,0.5,,,,,
+73e941d1d91d4dcfb0e4ad8d3000ab7b,1,fitted,0,1.0,0.9993931859874107,0.07014236859826935,V,0.5,converged,0,sample mean and MLE variance,,1e-08
+73e941d1d91d4dcfb0e4ad8d3000ab7b,2,prescribed,0,1.0,2.0,0.07,V,0.5,,,,,
+73e941d1d91d4dcfb0e4ad8d3000ab7b,2,fitted,0,1.0,1.9976526251923195,0.07002167521276266,V,0.5,converged,0,sample mean and MLE variance,,1e-08
+73e941d1d91d4dcfb0e4ad8d3000ab7b,3,prescribed,0,1.0,3.0,0.045,V,0.5,,,,,
+73e941d1d91d4dcfb0e4ad8d3000ab7b,3,fitted,0,1.0,3.0010084349630346,0.04558054040668391,V,0.5,converged,0,sample mean and MLE variance,,1e-08

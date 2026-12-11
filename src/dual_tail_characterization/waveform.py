@@ -24,7 +24,7 @@ class Waveform:
     endpoint_standard_normals: np.ndarray | None = None
 
 
-def generate_waveform(config: Config) -> Waveform:
+def generate_waveform(config: Config, *, guard_provider=None) -> Waveform:
     if config.waveform_mode == "shared_endpoints":
         from .shared_endpoints import generate_shared_endpoints
         return generate_shared_endpoints(config)
@@ -41,7 +41,11 @@ def generate_waveform(config: Config) -> Waveform:
     settling = int(np.ceil(-np.log(c.tail_tolerance) * channel_tau / dt))
     guards = int(np.ceil((half + settling) / s)) + 2
     symbols_rng, noise_rng = [np.random.default_rng(seed) for seed in np.random.SeedSequence(c.seed).spawn(2)]
-    if c.symbol_mode == "random":
+    if guard_provider is not None:
+        before,after=guard_provider(guards)
+        if len(before)!=guards or len(after)!=guards:raise ValueError("Pattern guard provider returned incorrect lengths")
+        all_symbols=np.concatenate((before,np.asarray(c.sequence,dtype=int),after))
+    elif c.symbol_mode == "random":
         all_symbols = symbols_rng.choice(len(c.levels), c.n_symbols + 2 * guards, p=c.probabilities)
     else:
         all_symbols = np.pad(np.asarray(c.sequence, dtype=int), guards, mode="edge")
@@ -64,6 +68,7 @@ def generate_waveform(config: Config) -> Waveform:
                     alignment="centered logistic kernel; ideal jumps on integer UI samples; causal channel delay retained",
                     channel_tau_seconds=channel_tau, channel_settling_samples=settling,
                     rng="SeedSequence(seed).spawn(2): symbols, noise", model="offline logistic smoothing + optional causal first-order low-pass")
+    if guard_provider is not None:metadata["guard_policy"]="actual pattern neighbors supplied by pattern backend"
     return Waveform(c, time, full_ideal[start:stop].copy(), noiseless, final, indices,
                     levels[indices], np.arange(c.n_symbols + 1) * c.symbol_period,
                     (0., c.n_symbols * c.symbol_period), metadata, all_symbols,

@@ -7,7 +7,7 @@ Whole-level mixture diagnostics are documented in [Internal level analysis](docs
 Python 3.13 on Windows 11. Generate a single continuous PAM-n waveform, then extract clock-referenced, endpoint-inclusive eye windows from it. No notebook is needed. The repository was empty at implementation time.
 
 ```powershell
-Set-Location 'C:\Users\henry\OneDrive\Documents\ChatGPT\dual_tail_characterization'
+Set-Location 'C:\dev\codex\dual_tail_characterization'
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e '.[test]'
 .\.venv\Scripts\python.exe -m pytest -q

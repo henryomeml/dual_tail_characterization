@@ -1,0 +1,2 @@
+eye_id,amplitude_source,eh_estimator,manual_amplitude,reference_phase_ui,alpha_left,alpha_right,left_components,right_components,variance_floor_ui2,fit_seed,max_iterations,fit_tolerance,min_accepted,max_exclusion_rate,min_tail_observations,point_mass_tolerance_ui,diagnostic_closed_eh,crossing_rule,analysis_status
+0,manual,fitted,0.5,1.0,0.01,0.01,1,1,1e-10,123,500,1e-07,20,0.01,10.0,1e-10,False,unique_half_open,computed

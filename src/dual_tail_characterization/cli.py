@@ -9,6 +9,12 @@ from .export import save_run
 
 def main():
     parser = argparse.ArgumentParser(description="Continuous PAM waveform and paired eye views")
+    parser.add_argument("--experiment-config",type=Path,help="Complete GUI configuration, including test pattern and lane settings")
+    parser.add_argument("--test-pattern",help="Pattern backend ID (e.g. PRBS13Q, PRBS31Q, JP03A, custom_square)")
+    parser.add_argument("--pattern-json",type=Path,help="Pattern settings JSON; waveform/levels remain independent")
+    parser.add_argument("--pattern-offset",type=int,help="Start offset in symbols, separate from --phase-ui")
+    parser.add_argument("--symbols",type=int,help="Requested symbols for a pattern/experiment run")
+    parser.add_argument("--list-patterns",action="store_true",help="List verified profiles and unavailable pattern reasons")
     parser.add_argument("--config", type=Path, help="JSON Config fields")
     parser.add_argument("--shared-endpoint-demo", action="store_true", help="Generate the customized shared-symbol-endpoint PAM4 validation run and workbook")
     parser.add_argument("--output", type=Path, default=Path("runs/default"))
@@ -20,6 +26,38 @@ def main():
     parser.add_argument("--no-reference-lines", action="store_true")
     parser.add_argument("--csv-ui", type=float, nargs=2, metavar=("START", "END"))
     args = parser.parse_args()
+    if args.list_patterns:
+        from .test_patterns import CATALOG
+        print(json.dumps(CATALOG,indent=2));return
+    if args.experiment_config or args.test_pattern or args.pattern_json or args.pattern_offset is not None or args.symbols is not None:
+        if args.examples or args.config or args.shared_endpoint_demo or args.csv_ui is not None:
+            parser.error("Pattern/experiment flags cannot be combined with legacy --config, --examples, --shared-endpoint-demo or --csv-ui")
+        from .experiment_config import ExperimentConfig, clear_preset
+        from .experiment_backend import generate_experiment
+        from .experiment_export import export_run
+        from .experiment_plotting import PlotSettings
+        from .run_controller import RunRecord, now
+        raw=json.loads(args.experiment_config.read_text(encoding="utf-8")) if args.experiment_config else clear_preset().to_dict()
+        if args.pattern_json:raw["pattern"]=json.loads(args.pattern_json.read_text(encoding="utf-8"))
+        if args.test_pattern:
+            raw["pattern"]=dict(raw.get("pattern",{}),name=args.test_pattern)
+        if args.pattern_offset is not None:
+            if "pattern" not in raw:parser.error("--pattern-offset requires a selected pattern")
+            raw["pattern"]["offset_symbols"]=args.pattern_offset
+        if args.symbols is not None:raw["base"]["n_symbols"]=args.symbols
+        try:
+            if raw.get("pattern"):
+                from .test_patterns import with_pattern
+                snapshot=with_pattern(raw,raw["pattern"])
+            else:snapshot=ExperimentConfig.parse(raw)
+            settings=PlotSettings(view="1UI pattern" if snapshot.mode=="independent_lanes" else "2UI eye",
+                style="traces" if args.mode=="overlay" else "combined",eye_rendering="Smooth Eye" if args.mode=="overlay" else "Raw Counts",display_phase=args.phase_ui or 0.,
+                amplitude_bins=args.amplitude_bins,time_bins_per_ui=args.time_bins_per_ui or min(64,snapshot.config.samples_per_ui),
+                reference_lines=not args.no_reference_lines,lane_end=len(snapshot.config.levels)-1)
+            record=RunRecord("cli_pattern","cli_pattern",snapshot,settings,str(args.output),"complete",now(),now(),generate_experiment(snapshot))
+            print(export_run(record))
+        except (ValueError,TypeError) as exc:parser.error(str(exc))
+        return
     if args.shared_endpoint_demo:
         if args.examples or args.config:
             parser.error("--shared-endpoint-demo cannot be combined with --examples or --config")

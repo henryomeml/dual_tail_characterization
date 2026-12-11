@@ -1,0 +1,11 @@
+run_id,eye_i,eye_j,timing_offset_ui,timing_offset_seconds,timing_offset_ps,kind,center_spread_ui,center_spread_seconds,center_spread_ps,status
+73e941d1d91d4dcfb0e4ad8d3000ab7b,0,0,0.0,0.0,0.0,signed timing offset t_i - t_j; not statistical skewness,,,,
+73e941d1d91d4dcfb0e4ad8d3000ab7b,0,1,-0.011186807961294232,-1.1186807961294233e-12,-1.1186807961294234,signed timing offset t_i - t_j; not statistical skewness,,,,
+73e941d1d91d4dcfb0e4ad8d3000ab7b,0,2,-0.029337617874630295,-2.9337617874630297e-12,-2.93376178746303,signed timing offset t_i - t_j; not statistical skewness,,,,
+73e941d1d91d4dcfb0e4ad8d3000ab7b,1,0,0.011186807961294232,1.1186807961294233e-12,1.1186807961294234,signed timing offset t_i - t_j; not statistical skewness,,,,
+73e941d1d91d4dcfb0e4ad8d3000ab7b,1,1,0.0,0.0,0.0,signed timing offset t_i - t_j; not statistical skewness,,,,
+73e941d1d91d4dcfb0e4ad8d3000ab7b,1,2,-0.018150809913336063,-1.8150809913336065e-12,-1.8150809913336066,signed timing offset t_i - t_j; not statistical skewness,,,,
+73e941d1d91d4dcfb0e4ad8d3000ab7b,2,0,0.029337617874630295,2.9337617874630297e-12,2.93376178746303,signed timing offset t_i - t_j; not statistical skewness,,,,
+73e941d1d91d4dcfb0e4ad8d3000ab7b,2,1,0.018150809913336063,1.8150809913336065e-12,1.8150809913336066,signed timing offset t_i - t_j; not statistical skewness,,,,
+73e941d1d91d4dcfb0e4ad8d3000ab7b,2,2,0.0,0.0,0.0,signed timing offset t_i - t_j; not statistical skewness,,,,
+73e941d1d91d4dcfb0e4ad8d3000ab7b,,,,,,complete-device center spread; not statistical skewness,0.029337617874630295,2.9337617874630297e-12,2.93376178746303,available
