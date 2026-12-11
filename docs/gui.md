@@ -173,3 +173,12 @@ Use the Two-Channel Import button or File menu for the separate numerical CSV/TX
 workspace. See [two_channel_import.md](two_channel_import.md) for preview, capture
 structure, units, timing declarations, 1UI/2UI availability and verification commands.
 Imported channels are not passed into the existing generator or analysis exports.
+
+
+## Part 2 analysis and comparison
+
+Independent channel analysis and comparison/export are now available. See
+[two_channel_analysis.md](two_channel_analysis.md) for settings, receiver-conditioned
+population eligibility, shared phase, per-eye results and CSV/JSON/workbook export.
+This supersedes the Part 1 analysis-only scope limitation; imported workspace
+persistence and image import remain unavailable.
